@@ -435,17 +435,9 @@ button {
 }
 
 .logo-dot {
-  position: relative;
   width: 29px;
   height: 29px;
-  border-radius: 9px;
-  background:
-    radial-gradient(circle at 32% 28%, #70f3e0 0 13%, transparent 14%),
-    radial-gradient(circle at 67% 28%, #57d8dd 0 13%, transparent 14%),
-    radial-gradient(circle at 32% 70%, #4a91d2 0 13%, transparent 14%),
-    radial-gradient(circle at 68% 70%, #7ee1b8 0 13%, transparent 14%),
-    rgba(87, 216, 221, 0.08);
-  box-shadow: 0 0 22px rgba(87, 216, 221, 0.24);
+  background: url("team-48.png") center/contain no-repeat;
 }
 
 .logo-dot::after {

@@ -25,7 +25,11 @@
     "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' ws://127.0.0.1:19305; frame-src https://chatgpt.com https://claude.ai https://gemini.google.com https://grok.com;"
   },
   "action": {
-    "default_title": "Smart Team"
+    "default_title": "Smart Team",
+    "default_icon": {
+      "16": "team-16.png",
+      "32": "team-32.png"
+    }
   },
   "content_scripts": [
     {
@@ -51,5 +55,11 @@
       }
     ]
   },
-  "version_name": "1.1.2 · 4 Web"
+  "version_name": "1.1.2 · 4 Web",
+  "icons": {
+    "16": "team-16.png",
+    "32": "team-32.png",
+    "48": "team-48.png",
+    "128": "team-128.png"
+  }
 }
