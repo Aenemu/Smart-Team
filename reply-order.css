@@ -1,0 +1,22 @@
+#ot-order-row{display:flex;align-items:center;gap:10px;margin:0 52px 0 0;min-height:28px}
+#ot-order,#ot-publisher{flex:none;color:var(--text);border:1px solid rgba(128,150,160,.35);border-radius:8px;background:transparent;font:inherit;font-size:13px;cursor:pointer;padding:4px 6px}
+#ot-order option,#ot-publisher option{background:Canvas;color:CanvasText}
+#ot-order-progress{color:var(--muted);font-size:13px;overflow-wrap:anywhere;line-height:1.5}
+#composer #message-input{min-height:76px;padding-right:2px}
+#ot-extra-label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:13px;cursor:pointer;color:var(--text)}
+#ot-extra{width:15px;height:15px;margin:0;accent-color:#16877d}
+#ot-order-row{flex-wrap:wrap}
+#ot-cancel-order[hidden]{display:none}
+#ot-cancel-order{font-size:12px;padding:4px 7px}
+#ot-order-progress{flex:1 1 145px;max-height:4.5em;overflow:auto}
+
+#ot-order-row[hidden]{display:none}
+#composer:not(:has(#ot-order-row:not([hidden]))) #message-input{min-height:98px;padding-right:56px}
+#ot-settings{width:min(390px,calc(100vw - 32px));color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:0;box-shadow:var(--shadow)}
+#ot-settings::backdrop{background:rgba(0,8,16,.48)}
+#ot-settings-form{display:grid;gap:10px;padding:24px}
+#ot-settings-form h2{font-size:19px;margin:0}
+#ot-settings-form p{font-size:13px;color:var(--muted);line-height:1.6;margin:0 0 9px;overflow-wrap:anywhere}
+#ot-settings-form label{font-size:14px;font-weight:600}
+#ot-settings-form select{padding:9px;width:100%;font-size:14px}
+#ot-settings-form #ot-save-error{color:#d44}

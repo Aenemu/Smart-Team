@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {execFileSync} from 'node:child_process'
+import {fileURLToPath} from 'node:url'
+import path from 'node:path'
+import vm from 'node:vm'
+process.chdir(path.dirname(fileURLToPath(import.meta.url)))
+const read=p=>fs.readFileSync(p,'utf8')
+function run(...args){
+ const output=execFileSync(process.execPath,args,{encoding:'utf8',timeout:20000})
+ console.log(output.split(/\r?\n/).filter(l=>l.startsWith('PASS')).join('\n'))
+}
+for(const variant of ['Chrome','Firefox']){
+ const dir='dist/'+variant+'/'
+ const ff=variant==='Firefox'
+ const manifest=JSON.parse(read(dir+'manifest.json'))
+ console.log('Testing '+variant,manifest.version)
+ assert.equal(manifest.manifest_version,3)
+ assert.deepEqual(manifest.host_permissions,['https://chatgpt.com/*','https://claude.ai/*','https://gemini.google.com/*','https://grok.com/*'])
+ assert.deepEqual(manifest.content_scripts[0].matches,manifest.host_permissions)
+ assert.deepEqual(manifest.background,ff?{scripts:['background.js'],type:'module'}:{service_worker:'background.js',type:'module'})
+ assert.equal('key' in manifest,!ff)
+ const html=read(dir+'team.html'),ui=read(dir+'team.js')
+ const css=read(dir+'team.css')
+ {
+  const button=()=>({addEventListener(key,fn){this[key]=fn},setAttribute(k,v){this[k]=v}})
+  const auto=button(),light=button(),dark=button(),root={dataset:{}}
+  let saved
+  const media={matches:false,addEventListener(k,fn){this[k]=fn}}
+  const create=vm.runInNewContext(ui.slice(ui.indexOf('const Ao="openteam.theme"'),ui.indexOf('function Y0(e)'))+';j0',
+    {document:{getElementById:id=>id==='theme-auto'?auto:null},matchMedia:()=>media})
+  const ctl=create({root,lightButton:light,darkButton:dark,storage:{getItem:()=>saved,setItem:(k,v)=>saved=v}})
+  ctl.initializeTheme();ctl.registerThemeEvents()
+  assert.equal(root.dataset.theme,'light')
+  assert.equal(auto['aria-pressed'],'true')
+  media.matches=true;media.change();assert.equal(root.dataset.theme,'dark')
+  light.click();ctl.initializeTheme();media.change();assert.equal(root.dataset.theme,'light')
+  dark.click();media.matches=false;media.change();assert.equal(root.dataset.theme,'dark')
+  auto.click();assert.equal(saved,'auto');assert.equal(root.dataset.theme,'light')
+  console.log('PASS system theme changes and manual overrides')
+ }
+ assert(html.indexOf('id="app"')<html.indexOf('class="workspace-scrim"'))
+ assert.match(css,/\.workspace-scrim\s*\{[^}]*z-index: 1;[^}]*backdrop-filter: blur/)
+ assert.match(css,/#app\.minimized ~ \.workspace-scrim\s*\{[^}]*opacity: 0;[^}]*pointer-events: none/)
+ assert(ui.includes('e.setWindowMinimized(!0)'))
+ assert(!/new-chat-mode|群聊模式|獨立專家|独立专家|產品方案討論/.test(html+ui))
+ assert(!html.match(/<input id="new-chat-name"[^>]+>/)[0].includes('placeholder'))
+ assert(html.includes('群聊名稱')&&html.includes('繁體中文')&&html.includes('加入智能體'))
+ assert(!/請以「|请以「|請使用中文回覆|请使用中文回复|你可以參考、補充或反駁其他成員觀點/.test(read(dir+'background.js')))
+ assert(!/GROUP_NOTE_SAVE|insertTextIntoActiveNote|group-template-modal|open-group-template-create|tiptapNoteEditor/.test(ui+html+read(dir+'background.js')))
+ assert(!html.includes('<nav class="rail"'))
+ assert(html.match(/<aside class="panel sidebar">([\s\S]*?)<\/aside>/)[1].includes('id="settings-button"'))
+ assert(html.match(/<aside class="panel role-panel">([\s\S]*?)<\/aside>/)[1].includes('id="open-external-models"'))
+ assert.equal(html.match(/id="open-external-models"/g).length,1)
+ assert(html.includes('id="open-orchestration-template"')&&ui.includes('GROUP_MESSAGE_HIGHLIGHT_CREATE'))
+ assert(manifest.content_security_policy.extension_pages.includes('https://grok.com;'))
+ if(!ff){
+   const rules=JSON.parse(read(dir+'openteam-frame-rules.json'))
+   assert.deepEqual(rules.map(r=>r.condition.urlFilter.slice(1)+'*').sort(),manifest.host_permissions.slice().sort())
+   for(const {condition} of rules){
+     assert.deepEqual(condition.resourceTypes,['sub_frame'])
+     assert.deepEqual(condition.initiatorDomains,['cnccbifloajlkjglmiojkpimjciamlpe'])
+   }
+ }
+ console.log('PASS unified sidebar, member model manager, four websites, notes and group templates removed')
+ for(const [,id] of ui.matchAll(/\bD\("#([^"]+)"\)/g)) assert.ok(html.includes('id="'+id+'"'),'missing '+id)
+ for (const file of fs.readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.js'))){
+    execFileSync(process.execPath,['--check',dir+file])
+    for(const [,dep] of read(dir+file).matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)["'](\.\.?\/[^"']+\.js)["']/g)){
+      assert.ok(fs.existsSync(path.join(dir,path.dirname(file),dep)),dep)
+    }
+ }
+ const before=ui.indexOf('function xh(){'),after=ui.indexOf('function yh(e,t)',before)
+ assert(before>0 && after>before)
+ let listener,updated
+ const sandbox={chrome:{runtime:{id:'test',onMessage:{addListener:cb=>listener=cb}}},ne:{hostTabId:5},xr:{handleRuntimeMessage:()=>false},xt:v=>updated=v}
+ vm.runInNewContext(ui.slice(before,after)+';xh()',sandbox)
+ const push={type:'OPENTEAM_GROUP_PUSH',payload:{type:'GROUP_STORE_UPDATED',store:'ok'}}
+ listener(push,{id:'test',url:'https://chatgpt.com/'},()=>{})
+ assert.equal(updated,undefined)
+ listener(push,{id:'test',url:ff?'moz-extension://test/background.html':'chrome-extension://test/background.js'},()=>{})
+ assert.equal(updated,'ok')
+ console.log('PASS workspace notifications and file references')
+ if(ff){
+   assert(!manifest.declarative_net_request && !manifest.version_name)
+   const {installRules,createFrameRules}=await import('./dist/Firefox/firefox-start.js')
+   const templates=JSON.parse(read(dir+'launch.js').split('globalThis.browser,')[1].split(')\n')[0])
+   const templateCopy=structuredClone(templates)
+   let rules=[]
+   const api={declarativeNetRequest:{async updateSessionRules({removeRuleIds,addRules}){
+    rules=rules.filter(r=>!removeRuleIds.includes(r.id)).concat(addRules)
+   },async getSessionRules(){return rules}}}
+   for(const uuid of ['60942edd-358b-4e05-9901-d20bf624177b','aa760343-cb81-4e89-b572-82714f9517b4']){
+     api.runtime={getURL:p=>'moz-extension://'+uuid+'/'+p}
+     await installRules(api,templates)
+     assert.equal(rules.length,4)
+     for(const rule of rules){
+       assert.deepEqual(rule.condition.initiatorDomains,[uuid])
+       assert.deepEqual(rule.condition.resourceTypes,['sub_frame'])
+       assert.ok(manifest.host_permissions.includes(rule.condition.urlFilter.slice(1)+'*'))
+     }
+   }
+   assert.deepEqual(templateCopy,templates)
+   assert.throws(()=>createFrameRules('https://example.org/',templates))
+   console.log('PASS Firefox session rules, install identifiers, host boundaries')
+ }
+ run('check-ui.cjs',variant)
+ assert(!/manual-mention-toggle|免@/.test(ui+html))
+ const dialog=html.match(/<dialog id="ot-settings"[\s\S]*?<\/dialog>/)[0]
+ assert(dialog.includes('id="ot-order"')&&dialog.includes('id="ot-extra"'))
+ const composer=html.match(/<form id="composer"[\s\S]*?<\/form>/)[0]
+ assert(!/id="ot-(order|extra)"/.test(composer))
+ const elem=()=>({dataset:{},replaceChildren(){this.items=[]},append(x){this.items.push(x)},addEventListener(k,fn){this[k]=fn},showModal(){this.open=true},close(){this.open=false}})
+ const controls={},calls=[]
+ const document={createElement:elem,getElementById:id=>controls[id]??=elem()}
+ const rooms={a:{id:'a',name:'A',roleIds:[]},b:{id:'b',name:'B',randomReplies:true,roleIds:['c']}}
+ const settings=vm.runInNewContext(ui.slice(ui.indexOf('function otSettingsButton('),ui.indexOf('async function Ch(){await gh()'))+';({otSettingsButton,otShowOrder})',
+  {document,ae:{settings:{},chatsById:rooms,rolesById:{c:{name:'Claude'}}},Le:()=>rooms.a,ve:async(type,data)=>calls.push([type,data])})
+ const menu=settings.otSettingsButton(rooms.b,()=>{})
+ menu.click()
+ assert.equal(controls['ot-order'].value,'random')
+ controls['ot-extra'].checked=true
+ assert.equal(controls['ot-publisher'].items[1].textContent,'Claude')
+ controls['ot-publisher'].value='c'
+ settings.otShowOrder()
+ assert.equal(controls['ot-order-row'].hidden,true)
+ await controls['ot-settings-form'].submit({preventDefault(){}})
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['OT_SET_ORDER',{chatId:'b',random:true,supplement:true,publisherId:'c'}]])
+ settings.otSettingsButton(rooms.a,()=>{}).click()
+ assert.equal(controls['ot-extra'].checked,false)
+ controls['ot-dismiss'].onclick()
+ assert.equal(calls.length,1)
+ console.log('PASS per-chat settings from inactive room, save, cancel and composer cleanup')
+ run('check-composer.mjs',variant)
+ run('check-sites.mjs',variant)
+ run('check-model.cjs',variant)
+ run('next-groups.mts',variant)
+ run('next-groups.mts','--mio',variant)
+ run('next-pair.mts','0123','--quiet',variant)
+ run('next-pair.mts','012','--review',variant)
+ for(const order of ['0101','1010','0202','2020','1212','2121','012012','0303','3030','1313','3131','2323','3232','01230123'])run('next-pair.mts',order,variant)
+}

@@ -1,0 +1,6 @@
+/dist/
+/mio-mail/
+/.openteam/
+*.zip
+*.log
+.env*
