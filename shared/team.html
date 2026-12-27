@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Team</title>
+    <link rel="stylesheet" href="team.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <div id="floating-toolbar" class="floating-toolbar">
+        <button id="close-window" class="icon-btn window-dot window-dot-close" type="button" aria-label="縮小視窗" title="縮小視窗">×</button>
+        <button id="toggle-window-size" class="icon-btn window-dot window-dot-minimize" type="button" aria-expanded="true" aria-label="縮小視窗" title="縮小視窗">−</button>
+        <button id="toggle-fullscreen" class="icon-btn window-dot window-dot-fullscreen" type="button" aria-pressed="false" aria-label="全螢幕視窗" title="全螢幕視窗">⛶</button>
+      </div>
+      <button id="window-resize-handle" class="window-resize-handle" type="button" aria-label="調整視窗大小" title="調整視窗大小"></button>
+      <aside class="panel sidebar">
+        <div class="panel-header">
+          <div class="brand-mark">
+            <div class="logo-dot" aria-hidden="true"></div>
+            <div class="sidebar-brand-copy">
+              <div class="sidebar-brand-line">
+                <h1>Smart Team</h1>
+                <span class="sidebar-section-label">群聊</span>
+              </div>
+              <p id="store-summary" class="tiny">載入群聊中</p>
+            </div>
+          </div>
+          <div class="sidebar-header-actions">
+            <button id="settings-button" class="icon-btn" title="設定" type="button" aria-label="設定" aria-expanded="false" aria-controls="settings-menu">⚙</button>
+          <div id="settings-menu" class="settings-menu" hidden>
+            <div class="settings-section">
+              <div class="settings-label">語言</div>
+              <div class="settings-segment" role="group" aria-label="語言">
+                <button id="language-en" class="settings-segment-option" type="button" aria-pressed="true">English</button>
+                <button id="language-zh" class="settings-segment-option" type="button" aria-pressed="false">繁體中文</button>
+              </div>
+            </div>
+            <button id="agent-control-toggle" class="btn settings-toggle" type="button" aria-pressed="false">本機智能體控制：關閉</button>
+            <p id="agent-control-status" class="tiny settings-hint" data-control-state="disabled">連接埠 19305，僅允許本機連線。</p>
+          </div>
+            <button id="quick-create-chat" class="icon-btn" type="button" aria-label="新建群聊" aria-controls="chat-create-popover" aria-expanded="false">＋</button>
+          </div>
+        </div>
+
+        <form id="create-chat-form" class="chat-create" hidden>
+          <div id="chat-create-popover">
+            <h3>新建群聊</h3>
+          </div>
+          <div class="field">
+            <label for="new-chat-name">群聊名稱</label>
+            <input id="new-chat-name" type="text" autocomplete="off" />
+          </div>
+          <div class="two-col">
+            <button id="cancel-create-chat" class="btn" type="button">取消</button>
+            <button class="btn btn-primary" type="submit">建立</button>
+          </div>
+          </form>
+
+        <div id="chat-list" class="chat-list"></div>
+      </aside>
+
+      <main class="panel workspace">
+        <header class="chat-header">
+          <div class="chat-title-block">
+            <h2 id="chat-title" class="chat-title">未選擇群聊</h2>
+            <p id="chat-subtitle" class="chat-subtitle">建立或選擇一個群聊開始協作</p>
+          </div>
+          <div class="chat-row">
+            <div id="theme-switch" class="theme-switch" role="group" aria-label="介面模式">
+              <button id="theme-auto" class="theme-option" type="button" aria-pressed="true" aria-label="自動跟隨系統" title="自動跟隨系統">
+                <span aria-hidden="true">◐</span>
+                <span>自動</span>
+              </button>
+              <button id="theme-light" class="theme-option" type="button" aria-pressed="false" title="淺色模式">
+                <span aria-hidden="true">☼</span>
+                <span>淺色</span>
+              </button>
+              <button id="theme-dark" class="theme-option" type="button" aria-pressed="false" title="深色模式">
+                <span aria-hidden="true">☾</span>
+                <span>深色</span>
+              </button>
+            </div>
+            <button id="open-orchestration" class="btn drawer-summary" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+                <path d="M5 7.5h4.5v4H5z" />
+                <path d="M14.5 4.5H19v4h-4.5z" />
+                <path d="M14.5 15.5H19v4h-4.5z" />
+                <path d="M9.5 9.5h2.8c1.2 0 2.2-1 2.2-2.2v-.8" />
+                <path d="M9.5 9.5h2.8c1.2 0 2.2 1 2.2 2.2v5.8" />
+              </svg>
+              <span>編排</span>
+            </button>
+            <button id="toggle-people-drawer" class="btn drawer-summary" type="button" aria-expanded="false">成員 0</button>
+            <span id="chat-status" class="status-pill">空</span>
+            <button id="restore-chat" class="btn" type="button" aria-label="恢復會話" title="恢復會話">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3.5 10A8.6 8.6 0 1 1 4.1 15M3.5 4.5V10H9"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <section id="messages" class="messages" aria-live="polite"></section>
+
+        <form id="composer" class="composer">
+          <div id="reference-draft" class="reference-draft" hidden></div>
+          <div id="mention-panel" class="mention-panel" hidden></div>
+          <textarea id="message-input" aria-label="輸入訊息" placeholder="直接傳送給全體，或用 @ 指定智能體。"></textarea>
+          <div class="composer-actions">
+            <div>
+              <div id="target-preview" class="muted tiny">選擇群聊後可傳送</div>
+              <div id="busy-preview" class="tiny"></div>
+            </div>
+            <button id="send-message" class="btn btn-primary" type="submit" disabled aria-label="傳送" title="傳送">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20V4M5 11l7-7 7 7"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </main>
+
+      <aside class="panel role-panel">
+        <div class="panel-header">
+          <div>
+            <h2>群聊成員</h2>
+            <p id="role-summary" class="tiny">0 個人員</p>
+          </div>
+          <button id="open-gemini-login" class="icon-btn" type="button" aria-label="AI 站點登入">◇</button>
+        </div>
+        <div class="role-scroll">
+          <div class="section-title">
+            <h3>本群智能體</h3>
+            <button id="close-people-drawer" class="btn" type="button">收起</button>
+          </div>
+          <div id="role-list" class="role-list"></div>
+
+          <form id="add-role-form" class="editor-card role-form"><button class="btn btn-primary" type="submit">加入智能體</button>
+            <button id="open-external-models" type="button" class="btn btn-ghost" aria-haspopup="dialog" aria-controls="external-models-modal">添加外部智能體</button>
+            <p class="tiny"></p></form>
+
+        </div>
+      </aside>
+
+    </div>
+    <div class="workspace-scrim" aria-hidden="true"></div>
+    <button id="window-launcher" class="launcher" type="button" aria-label="打開 Smart Team" hidden>⌁</button>
+
+    <dialog id="ot-settings" aria-labelledby="ot-settings-title">
+      <form id="ot-settings-form">
+        <h2 id="ot-settings-title">群聊設定</h2>
+        <p id="ot-room-name"></p>
+        <label for="ot-publisher">任務發布者</label>
+        <select id="ot-publisher"></select>
+        <p>僅用於本機派發的任務。發布者不參與本輪作答，手動訊息仍由你傳送。</p>
+        <label for="ot-order">回覆方式</label>
+        <select id="ot-order">
+          <option value="together">同時回覆</option>
+          <option value="random">隨機順序回覆</option>
+        </select>
+        <p>隨機順序會在每輪重新抽號。同號一起回答，後面的人能看到前面的回答。</p>
+        <label id="ot-extra-label"><input id="ot-extra" type="checkbox">補充回合</label>
+        <p>首輪結束後，每位參與者各有 50% 機率抽號補充一次。沒有新內容就閉言。</p>
+        <p id="ot-save-error" role="alert" hidden></p>
+        <div class="rename-actions">
+          <button type="button" id="ot-dismiss" class="btn">取消</button>
+          <button type="submit" id="ot-save" class="btn btn-primary">儲存</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="rename-member" aria-labelledby="rename-title">
+      <form id="rename-form">
+        <h2 id="rename-title">修改成員名稱</h2>
+        <label for="rename-input" class="tiny" id="rename-label">本群顯示名稱</label>
+        <input id="rename-input" type="text" autocomplete="off" aria-describedby="rename-hint rename-error" required />
+        <p id="rename-hint" class="tiny"></p>
+        <p id="rename-error" role="alert" hidden></p>
+        <div class="rename-actions">
+          <button id="rename-cancel" type="button" class="btn">取消</button>
+          <button id="rename-save" type="submit" class="btn btn-primary">儲存</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="external-models-modal" class="modal-backdrop" hidden>
+      <section class="modal template-editor-modal" role="dialog" aria-modal="true" aria-labelledby="external-models-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="external-models-title">外部智能體</h2>
+            <p class="tiny">這裡管理外部 API 設定，本版未開放外部 API 連線。使用 Grok 等網頁智能體請在成員面板點「加入智能體」。</p>
+          </div>
+          <button id="close-external-models" class="icon-btn modal-close" type="button" aria-label="關閉外部智能體">×</button>
+        </div>
+        <div id="external-models-list" class="template-list"></div>
+        <form id="external-model-form" class="modal-form">
+          <input id="external-model-id" type="hidden" />
+          <div class="field">
+            <label for="external-model-name">顯示名稱</label>
+            <input id="external-model-name" type="text" autocomplete="off" placeholder="例如：本地智能體" />
+          </div>
+          <div class="field">
+            <label for="external-model-format">接口格式</label>
+            <select id="external-model-format">
+              <option value="openai">OpenAI 格式</option>
+              <option value="anthropic">Anthropic 格式</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="external-model-base-url">API 位址</label>
+            <input id="external-model-base-url" type="url" autocomplete="off" placeholder="https://api.example.com/v1" />
+          </div>
+          <div class="field">
+            <label for="external-model-api-key">API Key</label>
+            <input id="external-model-api-key" type="password" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label for="external-model-model-name">智能體名稱</label>
+            <input id="external-model-model-name" aria-describedby="agent-id-hint" type="text" autocomplete="off" placeholder="gpt-4.1 / claude-sonnet" />
+            <small id="agent-id-hint" class="tiny">請填寫 API 供應商指定的識別碼。群聊中的暱稱可另行修改。</small>
+          </div>
+          <div class="template-actions">
+            <button id="reset-external-model-form" class="btn" type="button">新建</button>
+            <button class="btn btn-primary" type="submit">儲存外部智能體</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div id="add-person-modal" class="modal-backdrop" hidden>
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="add-person-title" aria-describedby="share-note">
+        <div class="modal-header">
+          <h2 id="add-person-title">選擇智能體</h2>
+          <button id="close-add-person" class="icon-btn modal-close" type="button" aria-label="關閉">×</button>
+        </div>
+        <div class="model-choices">
+          <button type="button" data-site="chatgpt" data-name="ChatGPT"><span>ChatGPT</span><small>＋</small></button>
+          <button type="button" data-site="claude" data-name="Claude"><span>Claude</span><small>＋</small></button>
+          <button type="button" data-site="gemini" data-name="Gemini"><span>Gemini</span><small>＋</small></button>
+          <button type="button" data-site="grok" data-name="Grok"><span>Grok</span><small>＋</small></button>
+        </div>
+        <p id="share-note" class="tiny"></p>
+      </section>
+    </div>
+
+    <div id="orchestration-modal" class="modal-backdrop" hidden>
+      <section class="modal orchestration-modal" role="dialog" aria-modal="true" aria-labelledby="orchestration-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="orchestration-title">編排任務</h2>
+            <p class="tiny">畫布節點按連線順序執行；同一個節點內的多個人員會並行工作。</p>
+          </div>
+          <button id="close-orchestration" class="icon-btn modal-close" type="button" aria-label="關閉編排任務">×</button>
+        </div>
+        <div class="orchestration-task-strip">
+          <label class="field" for="orchestration-task">任務</label>
+          <div class="orchestration-task-input-row">
+            <textarea id="orchestration-task" placeholder="描述要讓編排流程完成的任務；不需要 @ 人員。"></textarea>
+            <button id="open-orchestration-template" class="btn orchestration-template-trigger" type="button">範本</button>
+            <button id="auto-orchestration" class="btn orchestration-auto" type="button">自動編排</button>
+          </div>
+        </div>
+        <div class="orchestration-layout">
+          <aside class="orchestration-sidebar">
+            <div class="section-title">
+              <h3>人員</h3>
+              <span class="tiny">拖到畫布建立節點</span>
+            </div>
+            <div id="orchestration-people-list" class="orchestration-people-list"></div>
+          </aside>
+          <section class="orchestration-workspace">
+            <button id="arrange-orchestration" class="btn orchestration-arrange" type="button">整理</button>
+            <div id="orchestration-stage-canvas" class="orchestration-stage-canvas"></div>
+            <p id="orchestration-empty-hint" class="orchestration-empty-hint"></p>
+          </section>
+          <aside class="orchestration-settings">
+            <div class="orchestration-settings-heading">
+              <h3>節點設定</h3>
+              <span class="tiny">選擇畫布節點後編輯</span>
+            </div>
+            <div id="orchestration-stage-settings" class="orchestration-stage-settings"></div>
+            <div id="orchestration-review-settings" class="orchestration-review-settings"></div>
+          </aside>
+        </div>
+        <div class="orchestration-footer">
+          <label class="field orchestration-rounds-field" for="orchestration-max-rounds">
+            <span>最大節點執行數</span>
+            <input id="orchestration-max-rounds" type="number" min="1" max="200" value="50" />
+          </label>
+          <p class="tiny">預設 50 個，最多 200 個；用於防止循環流程無限執行，執行節點和審核節點都會計數。</p>
+          <div class="template-actions orchestration-actions">
+            <button id="save-orchestration" class="btn" type="button">儲存</button>
+            <button id="run-orchestration" class="btn btn-primary" type="button">運行</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="orchestration-auto-modal" class="modal-backdrop modal-backdrop-secondary" hidden>
+      <section class="modal orchestration-auto-modal" role="dialog" aria-modal="true" aria-labelledby="orchestration-auto-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="orchestration-auto-title">自動編排</h2>
+            <p class="tiny">根據任務和你的補充描述生成或修改流程。</p>
+          </div>
+          <button id="close-auto-orchestration" class="icon-btn modal-close" type="button" aria-label="關閉自動編排">×</button>
+        </div>
+        <div id="orchestration-auto-content" class="orchestration-auto-content"></div>
+      </section>
+    </div>
+
+    <div id="orchestration-template-modal" class="modal-backdrop modal-backdrop-secondary" hidden>
+      <section class="modal orchestration-template-modal" role="dialog" aria-modal="true" aria-labelledby="orchestration-template-title">
+        <div class="modal-header">
+          <div>
+            <h2 id="orchestration-template-title">選擇編排範本</h2>
+            <p class="tiny">先套用一套結構，再按當前任務微調人員和節點。</p>
+          </div>
+          <button id="close-orchestration-template" class="icon-btn modal-close" type="button" aria-label="關閉範本選擇">×</button>
+        </div>
+        <div id="orchestration-template-content" class="orchestration-template-content"></div>
+      </section>
+    </div>
+
+    <div id="iframe-host" class="iframe-host" aria-hidden="true"></div>
+    <div id="error" class="toast" hidden></div>
+    <script type="module" src="team.js"></script>
+  </body>
+</html>
