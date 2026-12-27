@@ -49,7 +49,7 @@ function build(target) {
  ui=sub(ui,'e.busyPreviewEl.textContent=R.length>0?', 'if(d?.otWave)e.sendButtonEl.disabled=true;e.busyPreviewEl.textContent=R.length>0?')
  ui=sub(ui,'async function Ch(){await gh()',read('reply-order-ui.js')+'\nasync function Ch(){await gh()')
  ui=sub(ui,'if(otChecking||!Jn.isPrimary()||(!document.querySelector', 'if(otChecking||!Jn.isPrimary()||(!Object.values(ae.chatsById).some(chat=>chat.otWave)&&!document.querySelector')
- for(const file of ['team.css','LICENSE','assets/index-Cvqzct0I.js']){
+ for(const file of [...Object.values(m.icons),'team.css','LICENSE','assets/index-Cvqzct0I.js']){
    fs.mkdirSync(path.join(out,path.dirname(file)),{recursive:true})
    fs.copyFileSync('shared/'+file,path.join(out,file))
  }
