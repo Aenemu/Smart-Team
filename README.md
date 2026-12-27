@@ -2,7 +2,9 @@
 
 **採用 [OpenTeam UI](https://github.com/afumu/openteam)。** 本專案是非官方繁體中文衍生版本，基於 [afumu/openteam v1.0.3](https://github.com/afumu/openteam/releases/tag/v1.0.3) 的發行檔修改。支援 Firefox 與 Chrome 桌面版。
 
-在同一個群聊裡使用已登入的 ChatGPT、Claude、Gemini 和 Grok 網頁。直接傳送給全體，或用 `@名字` 指定成員。左側群聊選單可設定同時回答、隨機順序及額外補充回合。
+與 ChatGPT、Claude、Gemini 和 Grok 等一起聊天。直接傳送給全體，或用 `@名字` 指定成員。
+
+從 1.1.2 起，新群聊預設開啟「隨機順序回覆」和「補充回合」，既有群聊保留原設定。每位成員各自抽號，同號一起回答。首輪結束後，每位完成回覆的成員各有 50% 機率參與一次補充回合。可在左側群聊旁的「⋯」→「群聊設定」分別關閉。
 
 ## 安裝
 
