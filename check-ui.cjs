@@ -14,13 +14,13 @@ for(const [,slash,tag,attrs] of html.matchAll(/<(\/?)([a-z]\w*)\b([^>]*)>/gi)){
 }
 assert.equal(stack.length,0)
 const document=Object.assign(element(),{createElement:()=>element(),querySelector:sel=>sel.startsWith('input[')?{value:'collaborative'}:nodes.get(sel)})
-const scope={document,Ke:v=>v,We:v=>v}
+const scope={document,translateUi:v=>v,normalizeLanguage:v=>v}
 function part(a,b){
  const i=js.indexOf(a),j=js.indexOf(b,i)
  assert.ok(i>=0&&j>i)
  return js.slice(i,j)
 }
-const {Ua,Y0,qa}=vm.runInNewContext(part('function D(e){const t=document.querySelector(e)','function ja(e)')+part('function Y0(e){','function bn(e,t)')+';({Ua,Y0,qa})',scope)
+const {Ua,Y0,qa}=vm.runInNewContext(part('function D(e) {','// src/teamPage/floatingWindow.js')+part('function Y0(e) {','// src/teamPage/viewHelpers.js')+';({Ua,Y0,qa})',scope)
 const calls=[],controls=Ua(),noop=()=>{}
 const deps={...controls,state:{},getStore:()=>({settings:{language:'zh',externalModelOrder:[]}}),log:{debug:noop},registerPeopleLibraryEvents:noop,registerComposerEvents:noop,render:noop,renderChatList:noop,renderRolePanel:noop,closePeopleModals:noop,runCommand:async(t,p)=>calls.push([t,p])}
 Object.assign(deps,qa(deps))
@@ -57,8 +57,8 @@ async function testRename(){
    return el
  }
  document.createElementNS=(ns,tag)=>document.createElement(tag)
- Object.assign(scope,{er:noop,Nt:r=>r.name})
- const panel=vm.runInNewContext(part('const S0=["gemini","chatgpt","claude"','function O0(e){')+';k0',scope)
+ Object.assign(scope,{roleMentionLabelOptionsFromSettings:noop,roleMentionLabel:r=>r.name})
+ const panel=vm.runInNewContext(part('const S0 = [','function O0(e) {')+';k0',scope)
  const role={name:'Grok',chatSite:'grok',id:'g',chatId:'chat1',status:'ready'}
  const store={rolesById:{g:role},settings:{language:'zh',externalModelOrder:[]}}
  const dialog=nodes.get('#rename-member'),input=nodes.get('#rename-input')
@@ -114,3 +114,5 @@ async function testRename(){
  console.log('PASS read-only website label, avatar mention, click name to rename, cancel, validation, name-only submission')
 }
 testRename().catch(e=>{console.error(e);process.exitCode=1})
+
+

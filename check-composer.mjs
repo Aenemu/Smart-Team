@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const base='dist/'+process.argv[2]+'/'
 const code=fs.readFileSync(base+'content.js','utf8')
 const part=(from,to)=>{const a=code.indexOf(from),b=code.indexOf(to,a);assert(a>=0&&b>a,from);return code.slice(a,b)}
-const body=part('function otComposer(adapter)','var Tt="__OPENTEAM_LOADED__"')
+const body=part('function otComposer(adapter)','// src/content/session.js').trim().replace(/;$/, '')
 for(const id of ['chatgpt','gemini','claude']){
  let now=0,writing=false,after=false
  const turn={messageId:'m',replyAttemptId:'a',chatId:'c',roleId:id,marker:'OTQUIET0123456789ABCD'}
@@ -36,7 +36,7 @@ for(const id of ['chatgpt','gemini','claude']){
  assert.equal(reader.query(turn).content,'收到了。')
  user.textContent=prefix+'OTQUIET11111111111111'
  assert.equal(reader.query(turn).stage,'different')
- user.textContent='OTQUIET012345\u200b6789 ABCD'
+ user.textContent='#ST012345\u200b6789 ABCD'
  assert.equal(reader.query(turn).stage,'stable')
  questions=[]
  reader.start(prefix+turn.marker)
@@ -54,8 +54,8 @@ for(const id of ['chatgpt','gemini','claude']){
  console.log('PASS missing prompt, folded prompt, broken marker, stale and multiple replies '+id)
  console.log('PASS pull reader rejects previous turn, streaming and stale attempts '+id)
 }
-assert(code.includes('x=otComposer(Et())'))
-assert(code.includes('noRetry:true'))
+assert(code.includes('x = otComposer(Et())'))
+assert(code.includes('noRetry: true'))
 const sentence='請以「Claude」身分回覆。你可以參考、補充或反駁其他成員觀點。請使用中文回覆，除非使用者明確要求其他語言。'
 const payload='多行訊息\n\n'+sentence+'\n確認這一行。'
 function fixture(id,tag,attrs,options={}){
@@ -163,7 +163,7 @@ for(const id of ['chatgpt','gemini']){
  const setTimeout=(fn,ms)=>{timers.set(++count,{fn,due:now+ms});return count}
  const clearTimeout=k=>timers.delete(k)
  const sandbox={Date:{now:()=>now},setTimeout,clearTimeout,window:{setTimeout,clearTimeout}}
- const {Fe,He}=vm.runInNewContext(part('function ke(','async function Be(')+part('var Ht=','function be(')+part('function Fe(','function qe(')+';({Fe,He})',sandbox)
+ const {Fe,He}=vm.runInNewContext(part('// src/content/replyTimeout.ts','// src/content/logger.js')+part('// src/content/roleSession.ts','// src/content/sites/waitForElement.ts')+';({Fe,He})',sandbox)
  const log={debug(){},warn(){},info(){}}
  const siteAdapter={id,getConversationId:()=>id,getConversationSnapshot:()=>({}),getResponseContainers:()=>rows,readResponseText:r=>r.text,isGenerating:()=>false,readResponseTextFromCopy(){assert.fail('clipboard')}}
  const roleSession=Fe({log,siteAdapter,onAssigned(){assigned++}})
@@ -205,11 +205,13 @@ const missing=fixture('gemini','textarea',{'aria-label':'Search messages'})
 await assert.rejects(missing.driver.fillAndSend(payload),/找不到可用的對話輸入框/)
 assert.equal(missing.summary().clicks,0)
 console.log('PASS missing editor, unrelated controls, cancellation, no double click after uncertain submission')
-const stopCode=part('function Fr(e,t){let n=w.getActivePrompt()','function qr(e,t){')
+const stopCode=part('function handleStopGenerationMessage(','function handleSendPromptMessage(')
 let clears=0
-const stop=vm.runInNewContext(stopCode+';Fr',{y:{info(){}},x:{otState:{clicked:true},stopGenerating:async()=>false},w:{getActivePrompt:()=>({messageId:'one'}),clearActivePrompt(){clears++}},H:{clearPromptReplyBaseline(){},clearReplyPolling(){}}})
+const stop=vm.runInNewContext(stopCode+';handleStopGenerationMessage',{y:{info(){}},x:{otState:{clicked:true},stopGenerating:async()=>false},w:{getActivePrompt:()=>({messageId:'one'}),clearActivePrompt(){clears++}},H:{clearPromptReplyBaseline(){},clearReplyPolling(){}}})
 assert.equal((await new Promise(cb=>stop({messageId:'old'},cb))).ok,false)
 assert.equal(clears,0)
 assert.equal((await new Promise(cb=>stop({messageId:'one'},cb))).localOnly,true)
 assert.equal(clears,1)
 console.log('PASS stale stop ignored, local cancellation when no remote stop is available')
+
+

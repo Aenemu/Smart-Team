@@ -2,11 +2,11 @@ import assert from 'node:assert/strict'
 import vm from 'node:vm'
 import fs from 'node:fs'
 const src=fs.readFileSync('dist/'+process.argv[2]+'/content.js','utf8')
-const pos=src.indexOf('window[Tt]||')
+const pos=src.indexOf('window[Tt] ||')
 assert.ok(pos>0)
 const run=new vm.Script(src.slice(0,pos)+'return {site:x,session:w,tracker:H,reader:otFrameReader}})()')
 {
- const extract=vm.runInNewContext(src.slice(src.indexOf('function otClaudeBody('),src.indexOf('function ze(e)'))+';otClaudeBody')
+ const extract=vm.runInNewContext(src.slice(src.indexOf('function otClaudeBody('),src.indexOf('return {createClaudeAdapter,'))+';otClaudeBody')
  const note='正在準備範例資料。'
  const paragraphs=['範例的第一段','範例的第二段','第三段','第四段']
  const block=(sel,text)=>({sel,text,contains(){return false},closest(){return null},querySelector(){return null},remove(){this.removed=true}})

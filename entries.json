@@ -1,0 +1,350 @@
+{
+  "background": [
+    "src/background/runtime.js",
+    "src/background/storeAccess.js",
+    "src/background/chatHandlers.js",
+    "vendor/ai.js",
+    "src/background/externalModelClient.js",
+    {
+      "file": "src/background/promptDeliveryRetry.ts",
+      "exports": {
+        "sendPromptDeliveryWithRetry": "sendPromptDeliveryWithRetry",
+        "DEFAULT_PROMPT_DELIVERY_RETRY_DELAYS_MS": "DEFAULT_PROMPT_DELIVERY_RETRY_DELAYS_MS"
+      }
+    },
+    "src/background/contextSync.js",
+    {
+      "file": "src/group/contextBudget.ts",
+      "exports": {
+        "contextCharBudgetForRole": "contextCharBudgetForRole"
+      }
+    },
+    "src/background/promptContext.js",
+    "src/background/promptBuilder.js",
+    "src/background/externalModelContext.js",
+    "src/background/orchestrationPrompts.js",
+    "src/background/rolePromptDelivery.js",
+    {
+      "file": "src/group/orchestrationReview.ts",
+      "exports": {
+        "parseReviewDecision": "parseReviewDecision"
+      }
+    },
+    "src/background/orchestrationRuntime.js",
+    "src/background/messageHandlers.js",
+    {
+      "file": "src/background/messageRouter.ts",
+      "exports": {
+        "createMessageRouter": "createMessageRouter"
+      }
+    },
+    "src/background/externalModelHandlers.js",
+    "src/background/promptDelivery.js",
+    "src/background/personaGeneration.js",
+    "src/background/roleHandlers.js",
+    "src/background/orchestrationAutoPlan.js",
+    "src/background/orchestrationHandlers.js",
+    "src/background/frameKeys.js",
+    {
+      "file": "src/background/runtimeFrames.ts",
+      "exports": {
+        "createRuntimeFrameRegistry": "createRuntimeFrameRegistry"
+      }
+    },
+    {
+      "file": "src/background/sitePromptDeliveryLimiter.ts",
+      "exports": {
+        "createSitePromptDeliveryLimiter": "createSitePromptDeliveryLimiter"
+      }
+    },
+    "src/background/controlHandlers.js",
+    "src/background/controlClient.js",
+    "src/background/imageAttachments.js",
+    "src/background/startup.js",
+    "src/background/pullBackground.js",
+    "src/background/privateNotes.js",
+    "src/background/exchange.js",
+    "src/background/replyOrder.js",
+    "src/background/index.js"
+  ],
+  "teamPage": [
+    "src/teamPage/services.js",
+    {
+      "file": "src/teamPage/appState.ts",
+      "exports": {
+        "createTeamPageState": "createTeamPageState",
+        "pickSelectedChatId": "pickSelectedChatId"
+      },
+      "inputs": {
+        "createDefaultStore": "createDefaultStore",
+        "defaultControlPort": "OPENTEAM_CONTROL_DEFAULT_PORT"
+      }
+    },
+    "src/teamPage/chatHeaderView.js",
+    "src/teamPage/chatExport.js",
+    {
+      "file": "src/teamPage/chatExperience.ts",
+      "exports": {
+        "THINKING_TIMEOUT_MS": "THINKING_TIMEOUT_MS",
+        "getAvatarInitial": "getAvatarInitial",
+        "shouldConfirmMentionWithEnter": "shouldConfirmMentionWithEnter",
+        "shouldSendMessageWithEnter": "shouldSendMessageWithEnter",
+        "getVisibleThinkingRoles": "getVisibleThinkingRoles",
+        "getStoppedReplyRoles": "getStoppedReplyRoles",
+        "shouldAutoReconnectRole": "shouldAutoReconnectRole",
+        "isUnavailableRolesError": "isUnavailableRolesError",
+        "getChatStartupNotice": "getChatStartupNotice",
+        "formatChatListTime": "formatChatListTime",
+        "buildChatRenderItems": "buildChatRenderItems"
+      }
+    },
+    "src/teamPage/chatListView.js",
+    {
+      "file": "src/teamPage/sendWithReconnect.ts",
+      "exports": {
+        "runCommandWithReconnect": "runCommandWithReconnect"
+      }
+    },
+    {
+      "file": "src/teamPage/composerView.ts",
+      "exports": {
+        "createComposerView": "createComposerView"
+      },
+      "inputs": {
+        "defaultMentionTargetForMessage": "defaultMentionTargetForMessage",
+        "parseGroupMentions": "parseGroupMentions",
+        "roleMentionLabel": "roleMentionLabel",
+        "roleMentionLabelOptionsFromSettings": "roleMentionLabelOptionsFromSettings",
+        "roleModelLabel": "roleModelLabel",
+        "localizedAttributes": "localizedAttributes"
+      }
+    },
+    "src/teamPage/domRefs.js",
+    "src/teamPage/externalModelsView.js",
+    "src/teamPage/floatingWindow.js",
+    {
+      "file": "src/teamPage/iframeHost.ts",
+      "exports": {
+        "createIframeHost": "createIframeHost"
+      },
+      "inputs": {
+        "resolveConversationUrl": "getSafeSupportedChatIframeSrcForRole",
+        "getSupportedChatOrigin": "getSupportedChatOrigin"
+      }
+    },
+    "src/teamPage/languageController.js",
+    "vendor/markdown.js",
+    {
+      "file": "src/content/sites/domMarkdown.ts",
+      "exports": {
+        "extractMarkdownFromDom": "extractMarkdownFromDom"
+      }
+    },
+    "src/teamPage/messagesView.js",
+    "src/teamPage/memberPicker.js",
+    "src/teamPage/peopleLibraryView.js",
+    "src/teamPage/orchestrationTemplates.js",
+    {
+      "file": "src/teamPage/orchestrationCanvas.ts",
+      "exports": {
+        "createOrchestrationCanvas": "createOrchestrationCanvas",
+        "arrangeOrchestrationGraph": "arrangeOrchestrationGraph"
+      }
+    },
+    "src/teamPage/orchestrationModalView.js",
+    "src/teamPage/orchestrationStatusView.js",
+    "src/teamPage/roleRecoveryController.js",
+    "src/teamPage/rolePanelView.js",
+    "src/teamPage/runtimeClient.js",
+    "src/teamPage/teamPagePrimary.js",
+    "src/teamPage/teamPageServices.js",
+    "src/teamPage/themeController.js",
+    "src/teamPage/teamUiController.js",
+    "src/teamPage/viewHelpers.js",
+    {
+      "file": "src/teamPage/agentControlStatusView.ts",
+      "exports": {
+        "agentControlStatusState": "agentControlStatusState",
+        "agentControlStatusText": "agentControlStatusText"
+      }
+    },
+    "src/teamPage/index.js",
+    "src/teamPage/replyOrderUI.js",
+    "src/teamPage/startup.js",
+    "src/teamPage/pullUI.js",
+    "src/teamPage/composerFocus.js"
+  ],
+  "content": [
+    {
+      "file": "src/content/conversationMonitor.ts",
+      "exports": {
+        "Me": "createConversationMonitor"
+      }
+    },
+    {
+      "file": "src/content/frameHandshake.ts",
+      "exports": {
+        "ve": "registerFrameRoleHandshake"
+      }
+    },
+    {
+      "file": "src/content/frameEnvironment.ts",
+      "exports": {
+        "we": "isDirectEmbeddedFrame",
+        "Le": "isEmbeddedFrame"
+      }
+    },
+    {
+      "file": "src/content/promptDelay.ts",
+      "exports": {
+        "xe": "waitBeforePromptInput"
+      }
+    },
+    {
+      "file": "src/content/promptStatus.ts",
+      "exports": {
+        "se": "promptStatusMessage"
+      }
+    },
+    {
+      "file": "src/content/replyTimeout.ts",
+      "exports": {
+        "ke": "createReplyTimeout"
+      }
+    },
+    {
+      "file": "src/content/replyTracker.ts",
+      "exports": {
+        "_e": "createReplyTracker"
+      }
+    },
+    {
+      "file": "src/content/responseContainers.ts",
+      "exports": {
+        "k": "keepDeepestResponseContainers"
+      }
+    },
+    "src/content/reportableReply.js",
+    "src/content/replyObserver.js",
+    "src/content/logger.js",
+    "src/content/runtimeClient.js",
+    {
+      "file": "src/content/roleSession.ts",
+      "exports": {
+        "Fe": "createRoleSession"
+      }
+    },
+    {
+      "file": "src/content/sites/waitForElement.ts",
+      "exports": {
+        "_": "isClickableButton",
+        "j": "waitForElement",
+        "te": "waitForClickableButton"
+      }
+    },
+    {
+      "file": "src/content/sites/clipboardCopy.ts",
+      "exports": {}
+    },
+    {
+      "file": "src/content/sites/contentEditable.ts",
+      "exports": {
+        "V": "setContentEditableText",
+        "X": "readEditorText"
+      }
+    },
+    {
+      "file": "src/content/sites/domMarkdown.ts",
+      "exports": {
+        "q": "extractMarkdownFromDom"
+      }
+    },
+    {
+      "file": "src/content/sites/domText.ts",
+      "exports": {
+        "T": "describeElement",
+        "$": "extractCleanTextFromDom",
+        "G": "findClosestMatchingAncestor",
+        "N": "buttonLabelMatches"
+      }
+    },
+    {
+      "file": "src/content/sites/claude.ts",
+      "exports": {}
+    },
+    {
+      "file": "src/content/sites/chatgpt.ts",
+      "exports": {}
+    },
+    {
+      "file": "src/content/sites/deepseek.ts",
+      "exports": {}
+    },
+    {
+      "file": "src/content/sites/gemini.ts",
+      "exports": {}
+    },
+    {
+      "file": "src/content/sites/grok.ts",
+      "exports": {}
+    },
+    {
+      "file": "src/content/sites/index.ts",
+      "exports": {
+        "Et": "getActiveChatSiteAdapter"
+      }
+    },
+    "src/content/webComposer.js",
+    "src/content/session.js",
+    "src/content/pullFrame.js",
+    "src/content/index.js"
+  ],
+  "group": [
+    "src/group/protocol.js",
+    "src/group/i18n.js",
+    {
+      "file": "src/group/highlightColors.ts",
+      "exports": {
+        "messageHighlightColors": "MESSAGE_HIGHLIGHT_COLORS",
+        "defaultMessageHighlightColor": "DEFAULT_MESSAGE_HIGHLIGHT_COLOR",
+        "normalizeMessageHighlightColor": "normalizeMessageHighlightColor",
+        "messageHighlightColorRgb": "messageHighlightColorRgb"
+      }
+    },
+    "src/group/store.js",
+    {
+      "file": "src/group/conversationUrl.ts",
+      "exports": {
+        "resolveConversationUrl": "getSafeSupportedChatIframeSrcForRole",
+        "getSupportedChatOrigin": "getSupportedChatOrigin",
+        "getDefaultChatSiteUrlForRole": "getDefaultChatSiteUrlForRole",
+        "getDefaultChatSiteUrl": "getDefaultChatSiteUrl",
+        "normalizeSupportedChatConversationUrl": "normalizeSupportedChatConversationUrl",
+        "extractConversationId": "extractSupportedConversationId",
+        "normalizeChatGptGptsUrl": "normalizeChatGptGptsUrl",
+        "normalizeGrokProjectUrl": "normalizeGrokProjectUrl"
+      }
+    },
+    "src/group/builtinGroupTemplates.js",
+    "src/group/builtinRoleTemplates.js",
+    "src/group/roleTemplates.js",
+    "src/group/logger.js",
+    {
+      "file": "src/group/mentionParser.ts",
+      "exports": {
+        "defaultMentionTargetForMessage": "defaultMentionTargetForMessage",
+        "parseGroupMentions": "parseGroupMentions",
+        "roleMentionLabel": "roleMentionLabel",
+        "roleModelLabel": "roleModelLabel",
+        "roleMentionLabelOptionsFromSettings": "roleMentionLabelOptionsFromSettings"
+      }
+    },
+    {
+      "file": "src/shared/imageAttachmentRepository.ts",
+      "exports": {
+        "createIndexedDbImageAttachmentRepository": "createIndexedDbImageAttachmentRepository"
+      }
+    },
+    "src/group/exports.js"
+  ]
+}

@@ -16,18 +16,110 @@ for(const variant of ['Chrome','Firefox']){
  const manifest=JSON.parse(read(dir+'manifest.json'))
  console.log('Testing '+variant,manifest.version)
  assert.equal(manifest.manifest_version,3)
+ assert(!read(dir+'team.js').includes('message-site-jump-btn'))
+ assert(read(dir+'team.js').includes('G("跳轉到原始視窗", "jump"'))
+ console.log('PASS header jump removed, message toolbar jump retained')
  assert.deepEqual(manifest.host_permissions,['https://chatgpt.com/*','https://claude.ai/*','https://gemini.google.com/*','https://grok.com/*'])
  assert.deepEqual(manifest.content_scripts[0].matches,manifest.host_permissions)
  assert.deepEqual(manifest.background,ff?{scripts:['background.js'],type:'module'}:{service_worker:'background.js',type:'module'})
  assert.equal('key' in manifest,!ff)
  const html=read(dir+'team.html'),ui=read(dir+'team.js')
+ {
+  const renderer=ui.slice(ui.indexOf('function et(m, I = !0, c = !0) {'),ui.indexOf('function tt(m) {'))
+  assert(renderer.length>100)
+  assert(!ui.includes('Ie(m.chatId,'))
+  const element=()=>({dataset:{},children:[],append(...items){this.children.push(...items)}})
+  const draw=vm.runInNewContext('('+renderer+')',{document:{createElement:element},e:{roleToneClass:()=>'',roleAvatarLabel:()=>''},Fe(){},de:element,G:(label,kind)=>kind})
+  for(const status of ['thinking','stopped']){
+    const row=draw({id:'member',name:'Claude',status})
+    const [header,bubble]=row.children[0].children[1].children
+    assert.equal(header.children.length,2)
+    assert.equal(header.children[0].textContent,'Claude')
+    assert.equal(bubble.children[1].children[0],status==='thinking'?'stop':'retry')
+  }
+  console.log('PASS thinking and stopped rows render with agent name, badge and action')
+ }
+ {
+   const code=read(dir+'background.js')
+   const parser=vm.runInNewContext(code.slice(code.indexOf('function stMemoLine('),code.indexOf('function stSaveNote('))+';({stMemoLine,stVisible})')
+   const intro='今天要介紹這次更新的功能，以下列出用法。\n\n- **備忘錄**（'
+   const example=intro+'`<ST:MEMO:內容>`）\n後續段落不應消失。'
+   assert.equal(parser.stMemoLine('一般訊息\n[[MEMO:舊資料]]').note,undefined)
+   assert.equal(parser.stMemoLine('一般訊息\n[[MEMO:舊資料]]').body,'一般訊息')
+   assert.equal(parser.stMemoLine('一般訊息\n<ST:MEMO:ADD:新資料>\n<ST:DEFER>').note.text,'新資料')
+   assert.equal(parser.stMemoLine('一般訊息\n<ST:MEMO:ADD:新資料>\n後續文字').note,undefined)
+   const hidden='\n\n  <ST:MEMO:SET:fixture-private>'
+   const repeated=intro+'\\`'+example+hidden
+   for(const text of [example+hidden,repeated]){
+     assert.equal(parser.stMemoLine(text).note.text,'fixture-private')
+     assert.equal(parser.stMemoLine(text).body,example)
+     assert.equal(parser.stVisible(text),example)
+     for(let i=1;i<=text.length;i++)assert(!parser.stVisible(text.slice(0,i)).includes('fixture-'))
+   }
+   for(const text of [example,'說明（<ST:MEMO:內容>）','> <ST:MEMO:範例>','```\n<ST:MEMO:範例>\n```']){
+     assert.equal(parser.stMemoLine(text).body,text)
+     assert.equal(parser.stMemoLine(text).note,undefined)
+   }
+   assert.equal(parser.stMemoLine('原文\n<ST:MEMO:>').note,undefined)
+   assert.equal(parser.stMemoLine('原文\n<ST:MEMO:未完成').body,'原文')
+   assert.equal(parser.stMemoLine('原文'+hidden+hidden).note,undefined)
+   assert.equal(parser.stMemoLine('原文'+hidden+hidden).body,'原文')
+   for(const literal of ['<ST:MEMO:ADD:  >','<ST:MEMO:SET:>','<ST:MEMO:舊資料>','<ST:MEMO:CLEAR> 後續文字','範例 <ST:MEMO:CLEAR>','> <ST:MEMO:CLEAR>','<ST:MEMO:CLEAR>\n<ST:MEMO:UNDO>']){
+     assert.equal(parser.stMemoLine(literal).note,undefined)
+   }
+   const noteCode=code.slice(code.indexOf('const stVaults='),code.indexOf('function stReply('))
+   const {stVaults,stSaveNote,stNote,stOwner}=vm.runInNewContext(noteCode+';({stVaults,stSaveNote,stNote,stOwner})',{rr:()=>false})
+   const db={},one={chatSite:'claude',stNoteVersion:0}
+   one.stNoteOwner=stOwner(db,one)
+   const other={...one}
+   stVaults.set(db,{records:{}})
+   for(const tag of ['ST:QUIET','<ST:QUIET>', '&lt;ST:QUIET&gt;', '  ST:QUIET\u200b'])assert.equal(parser.stVisible(tag),'')
+   for(const text of ['這是 ST:QUIET','> ST:QUIET','ST:QUIET 是什麼','ST:QUIET。','ST:SEND:ALL'])assert.equal(parser.stVisible(text),text)
+   assert.equal(parser.stMemoLine('<ST:MEMO:ADD:ok>\nST:QUIET').note.text,'ok')
+   for(const sep of ['_',':']){
+     const tag='<ST'+sep
+     assert.equal(parser.stVisible(tag+'QUIET>'),'')
+     for(const op of ['ADD:資料','SET:資料','CLEAR','UNDO']){
+       const line=tag+'MEMO:'+op+'>'
+       assert.equal(parser.stMemoLine(line+'\n<ST_QUIET>').note.op,op.split(':')[0])
+       assert.equal(parser.stVisible(line),'')
+       assert.equal(parser.stVisible('範例 '+line),'範例 '+line)
+     }
+   }
+   const url='https://www.google.com/search?q=ST:QUIET'
+   const autoLink='[ST:QUIET]\\(['+url+']('+url+'))'
+   for(const tag of [autoLink,'[ST:QUIET]('+url+')','[ST:QUIET]('+url.replace('ST:','ST%3A')+')','[ST:QUIET]\\('+url+'\\)']){
+     assert.equal(parser.stVisible(tag),'')
+     assert.equal(parser.stMemoLine('<ST:MEMO:ADD:ok>\n'+tag).note.text,'ok')
+   }
+   for(const literal of [url,'參考 '+autoLink,autoLink+' 說明','> '+autoLink,autoLink.replace('google.com','example.org'),autoLink.replace('q=ST:QUIET','q=other'),'[搜尋]('+url+')','[ST:QUIET](https://example.org)'])assert.equal(parser.stVisible(literal),literal)
+   console.log('PASS Gemini linked quiet and literal links')
+   const save=(r,tag)=>stSaveNote(db,r,parser.stMemoLine('<ST:MEMO:'+tag+'>').note)
+   save(one,'ADD:example')
+   save(one,'ADD:example')
+   assert.equal(stNote(db,one).version,1)
+   save(other,'CLEAR')
+   assert.equal(other.stNoteIssue,'changed')
+   assert.equal(stNote(db,one).text,'example')
+   save(one,'SET:replacement')
+   assert.equal(stNote(db,one).text,'replacement')
+   save(one,'CLEAR')
+   assert.equal(stNote(db,one).text,'')
+   assert.equal(stNote(db,one).previous,'replacement')
+   save(one,'UNDO')
+   assert.equal(stNote(db,one).text,'replacement')
+   assert.equal(stNote(db,one).previous,undefined)
+   console.log('PASS memo legacy protection, duplicate, stale writer, replacement and clear recovery')
+   console.log('PASS inline memo example, repeated partial prefix, streaming, resync, malformed controls and deletion')
+ }
+
  const css=read(dir+'team.css')
  {
   const button=()=>({addEventListener(key,fn){this[key]=fn},setAttribute(k,v){this[k]=v}})
   const auto=button(),light=button(),dark=button(),root={dataset:{}}
   let saved
   const media={matches:false,addEventListener(k,fn){this[k]=fn}}
-  const create=vm.runInNewContext(ui.slice(ui.indexOf('const Ao="openteam.theme"'),ui.indexOf('function Y0(e)'))+';j0',
+  const create=vm.runInNewContext(ui.slice(ui.indexOf('const Ao = "openteam.theme"'),ui.indexOf('function Y0(e)'))+';j0',
     {document:{getElementById:id=>id==='theme-auto'?auto:null},matchMedia:()=>media})
   const ctl=create({root,lightButton:light,darkButton:dark,storage:{getItem:()=>saved,setItem:(k,v)=>saved=v}})
   ctl.initializeTheme();ctl.registerThemeEvents()
@@ -42,7 +134,7 @@ for(const variant of ['Chrome','Firefox']){
  assert(html.indexOf('id="app"')<html.indexOf('class="workspace-scrim"'))
  assert.match(css,/\.workspace-scrim\s*\{[^}]*z-index: 1;[^}]*backdrop-filter: blur/)
  assert.match(css,/#app\.minimized ~ \.workspace-scrim\s*\{[^}]*opacity: 0;[^}]*pointer-events: none/)
- assert(ui.includes('e.setWindowMinimized(!0)'))
+ assert(ui.includes('deps.setWindowMinimized(!0)'))
  assert(!/new-chat-mode|群聊模式|獨立專家|独立专家|產品方案討論/.test(html+ui))
  assert(!html.match(/<input id="new-chat-name"[^>]+>/)[0].includes('placeholder'))
  assert(html.includes('群聊名稱')&&html.includes('繁體中文')&&html.includes('加入智能體'))
@@ -70,7 +162,7 @@ for(const variant of ['Chrome','Firefox']){
       assert.ok(fs.existsSync(path.join(dir,path.dirname(file),dep)),dep)
     }
  }
- const before=ui.indexOf('function xh(){'),after=ui.indexOf('function yh(e,t)',before)
+ const before=ui.indexOf('function xh() {'),after=ui.indexOf('function yh(e, t)',before)
  assert(before>0 && after>before)
  let listener,updated
  const sandbox={chrome:{runtime:{id:'test',onMessage:{addListener:cb=>listener=cb}}},ne:{hostTabId:5},xr:{handleRuntimeMessage:()=>false},xt:v=>updated=v}
@@ -113,24 +205,31 @@ for(const variant of ['Chrome','Firefox']){
  const elem=()=>({dataset:{},replaceChildren(){this.items=[]},append(x){this.items.push(x)},addEventListener(k,fn){this[k]=fn},showModal(){this.open=true},close(){this.open=false}})
  const controls={},calls=[]
  const document={createElement:elem,getElementById:id=>controls[id]??=elem()}
- const rooms={a:{id:'a',name:'A',roleIds:[]},b:{id:'b',name:'B',randomReplies:true,roleIds:['c']}}
- const settings=vm.runInNewContext(ui.slice(ui.indexOf('function otSettingsButton('),ui.indexOf('async function Ch(){await gh()'))+';({otSettingsButton,otShowOrder})',
+ const rooms={a:{id:'a',name:'A',roleIds:[],autoChat:false},b:{id:'b',name:'B',randomReplies:true,roleIds:['c']}}
+ const settings=vm.runInNewContext(ui.slice(ui.indexOf('function otSettingsButton('),ui.indexOf('async function Ch() {'))+';({otSettingsButton,otShowOrder})',
   {document,ae:{settings:{},chatsById:rooms,rolesById:{c:{name:'Claude'}}},Le:()=>rooms.a,ve:async(type,data)=>calls.push([type,data])})
  const menu=settings.otSettingsButton(rooms.b,()=>{})
  menu.click()
  assert.equal(controls['ot-order'].value,'random')
+ assert.equal(controls['ot-auto'].checked,true)
+ assert.ok(dialog.includes('id="ot-auto-label"')&&css.includes('#ot-extra,#ot-auto{')&&css.includes('#ot-extra-label,#ot-auto-label{'))
+ controls['ot-auto'].checked=false
  controls['ot-extra'].checked=true
  assert.equal(controls['ot-publisher'].items[1].textContent,'Claude')
  controls['ot-publisher'].value='c'
  settings.otShowOrder()
  assert.equal(controls['ot-order-row'].hidden,true)
  await controls['ot-settings-form'].submit({preventDefault(){}})
- assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['OT_SET_ORDER',{chatId:'b',random:true,supplement:true,publisherId:'c'}]])
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['OT_SET_ORDER',{chatId:'b',random:true,supplement:true,auto:false,limit:5,publisherId:'c'}]])
  settings.otSettingsButton(rooms.a,()=>{}).click()
  assert.equal(controls['ot-extra'].checked,false)
+ assert.equal(controls['ot-auto'].checked,false)
  controls['ot-dismiss'].onclick()
  assert.equal(calls.length,1)
  console.log('PASS per-chat settings from inactive room, save, cancel and composer cleanup')
+ run('check-source.mjs',variant)
+ run('check-focus.cjs',variant)
+ run('check-scroll.cjs',variant)
  run('check-composer.mjs',variant)
  run('check-sites.mjs',variant)
  run('check-model.cjs',variant)
