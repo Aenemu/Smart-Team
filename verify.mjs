@@ -10,6 +10,7 @@ function run(...args){
  const output=execFileSync(process.execPath,args,{encoding:'utf8',timeout:20000})
  console.log(output.split(/\r?\n/).filter(l=>l.startsWith('PASS')).join('\n'))
 }
+run('check-backup-ui.mjs')
 for(const variant of ['Chrome','Firefox']){
  const dir='dist/'+variant+'/'
  const ff=variant==='Firefox'
@@ -41,13 +42,19 @@ for(const variant of ['Chrome','Firefox']){
  }
  {
    const code=read(dir+'background.js')
-   const parser=vm.runInNewContext(code.slice(code.indexOf('function stMemoLine('),code.indexOf('function stSaveNote('))+';({stMemoLine,stVisible})')
+   const parser=vm.runInNewContext(code.slice(code.indexOf('function stMemoLine('),code.indexOf('function stReply('))+';({stMemoLine,stVisible})')
    const intro='今天要介紹這次更新的功能，以下列出用法。\n\n- **備忘錄**（'
    const example=intro+'`<ST:MEMO:內容>`）\n後續段落不應消失。'
    assert.equal(parser.stMemoLine('一般訊息\n[[MEMO:舊資料]]').note,undefined)
    assert.equal(parser.stMemoLine('一般訊息\n[[MEMO:舊資料]]').body,'一般訊息')
    assert.equal(parser.stMemoLine('一般訊息\n<ST:MEMO:ADD:新資料>\n<ST:DEFER>').note.text,'新資料')
    assert.equal(parser.stMemoLine('一般訊息\n<ST:MEMO:ADD:新資料>\n後續文字').note,undefined)
+   assert.equal(parser.stVisible('<ST_RESULT:ADD:OK>'),'')
+   assert.equal(parser.stVisible('hello\n<ST_RESULT:READ:OK>\n"private"\n#ST123'),'hello')
+   assert.equal(parser.stVisible('<ST_FEEDBACK:FORMAT>'),'')
+   assert.equal(parser.stVisible('正文\n<ST_FEEDBACK:secret>'),'正文')
+   assert.equal(parser.stVisible('正文\n<ST_SEND:Claude>'),'正文')
+   assert.equal(parser.stVisible('> <ST_MEMO:READ>'),'> <ST_MEMO:READ>')
    const hidden='\n\n  <ST:MEMO:SET:fixture-private>'
    const repeated=intro+'\\`'+example+hidden
    for(const text of [example+hidden,repeated]){
@@ -109,6 +116,41 @@ for(const variant of ['Chrome','Firefox']){
    save(one,'UNDO')
    assert.equal(stNote(db,one).text,'replacement')
    assert.equal(stNote(db,one).previous,undefined)
+   for(const tag of ['DELETE:2','DELETE:v1.0','DELETE:v1.1:other','EDIT:v1.1:  ','EDIT:1:new','DELETE:v1.1\n<ST_MEMO:CLEAR>']){
+     assert.equal(parser.stMemoLine('<ST_MEMO:'+tag+'>').invalid,true)
+   }
+   assert.equal(parser.stVisible('ok\n<ST_RESULT:SEARCH:OK>\n{"v1.1":"private"}\n#ST123'),'ok')
+   const editor={chatSite:'gemini',stNoteVersion:0}
+   editor.stNoteOwner=stOwner(db,editor)
+   save(editor,'ADD:一')
+   save(editor,'ADD:二')
+   const staleWriter={...editor}
+   save(editor,'EDIT:v2.2:二')
+   assert.equal(editor.stNoteResult,'SAME')
+   save(editor,'EDIT:v2.2:'+'字'.repeat(1500))
+   assert.equal(editor.stNoteIssue,'full')
+   save(editor,'DELETE:v2.3')
+   assert.equal(editor.stNoteIssue,'missing')
+   assert.equal(stNote(db,editor).version,2)
+   save(editor,'DELETE:v2.1')
+   save(staleWriter,'DELETE:v2.1')
+   assert.equal(staleWriter.stNoteIssue,'changed')
+   assert.equal(stNote(db,editor).text,'二')
+   save(editor,'DELETE:v3.1')
+   assert.equal(stNote(db,editor).text,'')
+   save(editor,'UNDO')
+   assert.equal(stNote(db,editor).text,'二')
+   editor.replyAttemptId='operation-one'
+   editor.stNoteVersion=stNote(db,editor).version
+   save(editor,'ADD:測試追加')
+   editor.replyAttemptId='operation-two'
+   save(editor,'CLEAR')
+   editor.replyAttemptId='operation-one'
+   save(editor,'ADD:測試追加')
+   assert.equal(editor.stNoteResult,'SAME')
+   assert.equal(stNote(db,editor).text,'')
+   console.log('PASS operation ID prevents a delayed memo replay after a later clear')
+   console.log('PASS indexed note safety, malformed IDs, stale writers, size, search echo and last-row undo')
    console.log('PASS memo legacy protection, duplicate, stale writer, replacement and clear recovery')
    console.log('PASS inline memo example, repeated partial prefix, streaming, resync, malformed controls and deletion')
  }
@@ -228,6 +270,11 @@ for(const variant of ['Chrome','Firefox']){
  assert.equal(calls.length,1)
  console.log('PASS per-chat settings from inactive room, save, cancel and composer cleanup')
  run('check-source.mjs',variant)
+ run('check-backup.mjs',variant)
+ run('check-indexed-model.mjs',variant)
+ run('check-history-ui.mjs',variant)
+ run('check-schedule.mjs',variant)
+ run('check-prompts.mjs',variant)
  run('check-focus.cjs',variant)
  run('check-scroll.cjs',variant)
  run('check-composer.mjs',variant)

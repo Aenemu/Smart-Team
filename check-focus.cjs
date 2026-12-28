@@ -31,3 +31,26 @@ assert.equal(blocked,1)
 assert(code.includes('!event.repeat && !deps.sendButtonEl.disabled) deps.composerFormEl.requestSubmit()'))
 assert(code.includes('if (deps.sendButtonEl.disabled) return'))
 console.log('PASS',process.argv[2],'focus, manual access, stop protection and send guards')
+
+box.value='draft in progress'
+box.selectionStart=1;box.selectionEnd=5;box.selectionDirection='backward'
+box.focus=options=>{
+ assert.equal(options.preventScroll,true)
+ document.activeElement=box
+ box.selectionStart=box.selectionEnd=box.value.length
+ box.selectionDirection='none'
+}
+box.setSelectionRange=(start,end,direction)=>{
+ box.selectionStart=start;box.selectionEnd=end;box.selectionDirection=direction
+}
+document.activeElement=frame;handlers.blur();drain()
+assert.equal(box.value,'draft in progress')
+assert.deepEqual([box.selectionStart,box.selectionEnd,box.selectionDirection],[1,5,'backward'])
+const field={isConnected:true,getClientRects:()=>[1],matches:()=>true,focus(){document.activeElement=this}}
+document.activeElement=frame;handlers.blur()
+document.activeElement=field;handlers.focusin({target:field});drain()
+assert.equal(document.activeElement,field)
+document.querySelector=()=>({contains:el=>el===field,querySelector:()=>field})
+document.activeElement=frame;handlers.blur();drain()
+assert.equal(document.activeElement,field)
+console.log('PASS restored live selection, intentional field switch and modal focus')

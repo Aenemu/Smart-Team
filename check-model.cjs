@@ -9,7 +9,7 @@ function element(){
 }
 const buttons=[...html.matchAll(/data-site="(\w+)" data-name="(\w+)"/g)].map(m=>({...element(),dataset:{site:m[1],name:m[2]}}))
 assert.equal(buttons.length,4)
-const picker=vm.runInNewContext(js.slice(js.indexOf('function ll(deps)'),js.indexOf('function to(e){'))+';ll',{document:{activeElement:null}})
+const picker=vm.runInNewContext(js.slice(js.indexOf('function createMemberPicker(deps)'),js.indexOf('// src/teamPage/orchestrationPresets.js'))+';createMemberPicker',{document:{activeElement:null}})
 const modal=element(),form=element(),close=element(),chat={id:'test',roleIds:[]}
 modal.hidden=true;modal.querySelectorAll=()=>buttons
 const history=[]

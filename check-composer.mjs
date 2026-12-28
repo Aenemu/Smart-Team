@@ -5,7 +5,7 @@ const base='dist/'+process.argv[2]+'/'
 const code=fs.readFileSync(base+'content.js','utf8')
 const part=(from,to)=>{const a=code.indexOf(from),b=code.indexOf(to,a);assert(a>=0&&b>a,from);return code.slice(a,b)}
 const body=part('function otComposer(adapter)','// src/content/session.js').trim().replace(/;$/, '')
-for(const id of ['chatgpt','gemini','claude']){
+for(const id of ['chatgpt','gemini','claude','grok']){
  let now=0,writing=false,after=false
  const turn={messageId:'m',replyAttemptId:'a',chatId:'c',roleId:id,marker:'OTQUIET0123456789ABCD'}
  const user={closest:()=>null,textContent:'previous',compareDocumentPosition:()=>after?4:2}
@@ -157,19 +157,19 @@ await assert.rejects(changed.driver.fillAndSend(payload,true,()=>{
 }),/未傳送/)
 assert.equal(changed.summary().clicks,0)
 console.log('PASS automatic replacement of handwritten drafts, manual mode and concurrent edits protected')
-for(const id of ['chatgpt','gemini']){
+for(const id of ['chatgpt','gemini','claude','grok']){
  let now=0,count=0,assigned=0
  const timers=new Map(), rows=[],messages=[]
  const setTimeout=(fn,ms)=>{timers.set(++count,{fn,due:now+ms});return count}
  const clearTimeout=k=>timers.delete(k)
  const sandbox={Date:{now:()=>now},setTimeout,clearTimeout,window:{setTimeout,clearTimeout}}
- const {Fe,He}=vm.runInNewContext(part('// src/content/replyTimeout.ts','// src/content/logger.js')+part('// src/content/roleSession.ts','// src/content/sites/waitForElement.ts')+';({Fe,He})',sandbox)
+ const {Fe,createReplyObserver}=vm.runInNewContext(part('// src/content/replyTimeout.ts','// src/content/logger.js')+part('// src/content/roleSession.ts','// src/content/sites/waitForElement.ts')+';({Fe,createReplyObserver})',sandbox)
  const log={debug(){},warn(){},info(){}}
  const siteAdapter={id,getConversationId:()=>id,getConversationSnapshot:()=>({}),getResponseContainers:()=>rows,readResponseText:r=>r.text,isGenerating:()=>false,readResponseTextFromCopy(){assert.fail('clipboard')}}
  const roleSession=Fe({log,siteAdapter,onAssigned(){assigned++}})
  const role={roleId:id,chatId:'chat'}
  roleSession.assignRole(role)
- const handler=He({siteAdapter,log,roleSession,sendRuntimeMessage:async msg=>{
+ const handler=createReplyObserver({siteAdapter,log,roleSession,sendRuntimeMessage:async msg=>{
    messages.push(msg)
    if(messages.length===1)throw Error('transient')
    return {ok:true}
@@ -215,3 +215,142 @@ assert.equal(clears,1)
 console.log('PASS stale stop ignored, local cancellation when no remote stop is available')
 
 
+
+// A virtual clock exercises the actual compiled observer and reporting code.
+function replyFixture() {
+  let now=0, serial=0, notify, generating=false, deliver=async()=>({ok:true})
+  const timers=new Map(), rows=[], messages=[], errors=[]
+  const setTimeout=(fn,ms)=>{timers.set(++serial,{fn,due:now+ms});return serial}
+  const clearTimeout=id=>timers.delete(id)
+  const sandbox={Date:{now:()=>now},setTimeout,clearTimeout,window:{setTimeout,clearTimeout},
+    document:{body:{}},MutationObserver:class {
+      constructor(fn){this.fn=fn}
+      observe(){notify=this.fn}
+      disconnect(){notify=undefined}
+    }}
+  const {Fe,createReplyObserver}=vm.runInNewContext(
+    part('// src/content/replyTimeout.ts','// src/content/logger.js')+
+    part('// src/content/roleSession.ts','// src/content/sites/waitForElement.ts')+
+    ';({Fe,createReplyObserver})',sandbox)
+  const log={debug(){},warn(){},info(){}}
+  const siteAdapter={
+    getConversationId:()=> 'room',getConversationSnapshot:()=>({}),getResponseContainers:()=>rows,
+    readResponseText:row=>row.text,readResponseImages:row=>row.images || [],
+    readResponseMarkdown:row=>row.markdown,isGenerating:()=>generating
+  }
+  const roleSession=Fe({log,siteAdapter})
+  roleSession.assignRole({roleId:'r',chatId:'c'})
+  const handler=createReplyObserver({siteAdapter,roleSession,log,
+    sendRuntimeMessage:async msg=>{messages.push(msg);return deliver(msg)},
+    reportRoleError:(...args)=>errors.push(args)})
+  handler.startReplyReporting()
+  async function tick(ms){
+    const end=now+ms
+    for(;;){
+      const event=[...timers.entries()].sort((a,b)=>a[1].due-b[1].due)[0]
+      if(!event||event[1].due>end)break
+      const [id,{fn,due}]=event
+      timers.delete(id);now=due;fn()
+      await new Promise(resolve=>setImmediate(resolve))
+    }
+    now=end
+  }
+  return {rows,messages,errors,tick,roleSession,timers,
+    start(attempt){handler.capturePromptReplyBaseline('msg');roleSession.startPrompt('msg',attempt);handler.startReplyPolling('msg',attempt)},
+    row(text){return {text,contains:()=>false,isConnected:true}},
+    notify(){notify?.([])},writing(value){generating=value},respond(fn){deliver=fn}}
+}
+{
+ const f=replyFixture()
+ f.rows.push(f.row('嗯'))
+ f.start('one')
+ f.rows[0]=f.row('嗯')
+ f.notify()
+ await f.tick(5000)
+ assert.equal(f.messages.length,0)
+ f.rows.push(f.row('嗯'))
+ f.notify()
+ await f.tick(5000)
+ assert.equal(f.messages.length,1)
+ assert.equal(f.messages[0].content,'嗯')
+ assert.equal(f.timers.size,0)
+ console.log('PASS old remounted row ignored, newly appended identical response reported once')
+}
+{
+ const f=replyFixture()
+ f.start('two')
+ f.writing(true)
+ f.rows.push(f.row('partial'))
+ await f.tick(6000)
+ f.writing(false)
+ f.notify()
+ await f.tick(2000)
+ assert.equal(f.messages.length,0)
+ f.rows[0].text='final'
+ f.rows[0].markdown='**final**'
+ f.notify()
+ await f.tick(2500)
+ assert.equal(f.messages.length,0)
+ await f.tick(2000)
+ assert.equal(f.messages.length,1)
+ assert.equal(f.messages[0].content,'**final**')
+ assert.equal(f.messages[0].contentFormat,'markdown')
+ console.log('PASS streaming pause and changed final body restart stability checks')
+}
+{
+ const f=replyFixture()
+ let release
+ f.respond(()=>new Promise(resolve=>{release=resolve}))
+ f.start('old')
+ f.rows.push(f.row('old'))
+ await f.tick(4500)
+ f.start('new')
+ release({ok:true})
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(f.roleSession.getActiveReplyAttemptId(),'new')
+ f.respond(async()=>({ok:true}))
+ f.rows.push({...f.row(''),images:[{sourceUrl:'image-a'}]})
+ await f.tick(1500)
+ f.rows[1].images=[{sourceUrl:'image-b'}]
+ await f.tick(2600)
+ assert.equal(f.messages.length,2)
+ assert.equal(f.messages[1].images[0].sourceUrl,'image-b')
+ assert.equal(f.messages[1].replyAttemptId,'new')
+ console.log('PASS late report cannot clear newer attempt, image-only reply waits for final source')
+}
+{
+ const f=replyFixture()
+ f.start('timeout')
+ await f.tick(119500)
+ f.rows.push(f.row('last second'))
+ await f.tick(600)
+ assert.equal(f.messages.length,0)
+ await f.tick(4000)
+ assert.equal(f.messages.length,1)
+ assert.equal(f.messages[0].content,'last second')
+ assert.equal(f.errors.length,0)
+ assert.equal(f.timers.size,0)
+ console.log('PASS response arriving at timeout is checked before acceptance')
+}
+
+{
+ const f=replyFixture()
+ f.respond(async()=>({ok:false}))
+ f.start('reject')
+ f.rows.push(f.row('stable'))
+ await f.tick(9000)
+ assert.equal(f.messages.length,3)
+ assert.equal(f.errors.length,1)
+ assert.equal(f.errors[0][4],'reject')
+ assert.equal(f.timers.size,0)
+ console.log('PASS rejected reports have a bounded retry count and release timers')
+}
+{
+ const read=vm.runInNewContext(part('// src/content/replyTimeout.ts','// src/content/logger.js')+';readReplyForResync')
+ const rows=['original','unrelated longer message'].map(text=>({text,contains:()=>false}))
+ const site={getResponseContainers:()=>rows,readResponseText:row=>row.text}
+ assert.equal((await read(site,'original',{})).text,'original')
+ rows.unshift({text:'original extended',contains:()=>false})
+ assert.equal((await read(site,'original',{})).text,'original extended')
+ console.log('PASS manual resync prefers matching content over unrelated longer answers')
+}

@@ -63,8 +63,15 @@
     "src/background/startup.js",
     "src/background/pullBackground.js",
     "src/background/privateNotes.js",
+    "src/background/noteRead.js",
+    "src/background/noteReceipt.js",
+    "src/background/replyControl.js",
+    "src/background/promptSession.js",
     "src/background/exchange.js",
+    "src/background/replySchedule.js",
+    "src/background/replyDispatch.js",
     "src/background/replyOrder.js",
+    "src/background/diagnostics.js",
     "src/background/index.js"
   ],
   "teamPage": [
@@ -140,9 +147,11 @@
         "extractMarkdownFromDom": "extractMarkdownFromDom"
       }
     },
+    "src/teamPage/messageViewport.js",
+    "src/teamPage/historyView.js",
     "src/teamPage/messagesView.js",
     "src/teamPage/memberPicker.js",
-    "src/teamPage/peopleLibraryView.js",
+    "src/teamPage/orchestrationPresets.js",
     "src/teamPage/orchestrationTemplates.js",
     {
       "file": "src/teamPage/orchestrationCanvas.ts",
@@ -172,6 +181,8 @@
     "src/teamPage/replyOrderUI.js",
     "src/teamPage/startup.js",
     "src/teamPage/pullUI.js",
+    "src/teamPage/backupView.js",
+    "src/teamPage/diagnosticsView.js",
     "src/teamPage/composerFocus.js"
   ],
   "content": [
@@ -209,22 +220,23 @@
     {
       "file": "src/content/replyTimeout.ts",
       "exports": {
-        "ke": "createReplyTimeout"
+        "createReplyTimeout": "createReplyTimeout"
       }
     },
     {
       "file": "src/content/replyTracker.ts",
       "exports": {
-        "_e": "createReplyTracker"
+        "createReplyTracker": "createReplyTracker"
       }
     },
     {
       "file": "src/content/responseContainers.ts",
       "exports": {
-        "k": "keepDeepestResponseContainers"
+        "keepDeepestResponseContainers": "keepDeepestResponseContainers"
       }
     },
     "src/content/reportableReply.js",
+    "src/content/replyReport.js",
     "src/content/replyObserver.js",
     "src/content/logger.js",
     "src/content/runtimeClient.js",
@@ -312,6 +324,8 @@
       }
     },
     "src/group/store.js",
+    "src/group/chatDatabase.js",
+    "src/group/history.js",
     {
       "file": "src/group/conversationUrl.ts",
       "exports": {
@@ -325,9 +339,9 @@
         "normalizeGrokProjectUrl": "normalizeGrokProjectUrl"
       }
     },
-    "src/group/builtinGroupTemplates.js",
-    "src/group/builtinRoleTemplates.js",
+    "src/group/roleValidation.js",
     "src/group/roleTemplates.js",
+    "src/group/groupMembers.js",
     "src/group/logger.js",
     {
       "file": "src/group/mentionParser.ts",
@@ -345,6 +359,7 @@
         "createIndexedDbImageAttachmentRepository": "createIndexedDbImageAttachmentRepository"
       }
     },
+    "src/group/backup.js",
     "src/group/exports.js"
   ]
 }
