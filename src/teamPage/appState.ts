@@ -1,10 +1,9 @@
-import type { ChatSite, MessageReference, OpenTeamStore, RoleTemplate } from '../group/types'
+import type { ChatSite, MessageReference, OpenTeamStore } from '../group/types'
 declare function createDefaultStore(): OpenTeamStore
 declare const OPENTEAM_CONTROL_DEFAULT_PORT: number
 import type { OpenTeamControlConnectionStatus } from '../shared/localControlProtocol'
 
 export type CachedMessageNode = { signature: string; node: HTMLElement; streamingSignature?: string }
-export type TemporaryPersonDraft = Pick<RoleTemplate, 'name' | 'description' | 'systemPrompt'> & { id: string; chatSite: ChatSite }
 
 export interface RoleReadyWaiter {
   chatId: string
@@ -20,7 +19,6 @@ export interface TeamPageState {
   controlStatus: OpenTeamControlConnectionStatus
   selectedChatId?: string
   selectedRoleId?: string
-  selectedTemplateId?: string
   selectedReference?: MessageReference
   hostTabId?: number
   mentionIndex: number
@@ -29,16 +27,6 @@ export interface TeamPageState {
   roleSiteMenuRoleId?: string
   roleActionMenuRoleId?: string
   addPersonSiteMenuId?: string
-  notesPanelOpen: boolean
-  activeNoteScope: 'global' | 'chat'
-  peopleLibraryPage: number
-  peopleLibraryTemplateType: 'builtin' | 'custom'
-  peopleLibrarySearchQuery: string
-  peopleLibraryCategory: string
-  previewTemplateId?: string
-  addPersonTemplateType: 'builtin' | 'custom'
-  addPersonSearchQuery: string
-  addPersonCategory: string
   pendingSwitchAnimationFrame?: number
   thinkingTimeoutTimers: number[]
   loggedThinkingTimeoutRoleIds: Set<string>
@@ -46,9 +34,6 @@ export interface TeamPageState {
   preserveNextMessageScroll: boolean
   reconnectingRoleKeys: Set<string>
   roleReadyWaiters: Set<RoleReadyWaiter>
-  temporaryPersonDrafts: TemporaryPersonDraft[]
-  addPersonSiteByKey: Map<string, Set<string>>
-  addPersonSelectedKeys: Set<string>
 }
 
 export function createTeamPageState(): TeamPageState {
@@ -63,18 +48,6 @@ export function createTeamPageState(): TeamPageState {
     preserveNextMessageScroll: false,
     reconnectingRoleKeys: new Set<string>(),
     roleReadyWaiters: new Set<RoleReadyWaiter>(),
-    temporaryPersonDrafts: [],
-    addPersonSiteByKey: new Map<string, Set<string>>(),
-    addPersonSelectedKeys: new Set<string>(),
-    peopleLibraryPage: 0,
-    peopleLibraryTemplateType: 'custom',
-    peopleLibrarySearchQuery: '',
-    peopleLibraryCategory: '全部',
-    addPersonTemplateType: 'custom',
-    addPersonSearchQuery: '',
-    addPersonCategory: '全部',
-    notesPanelOpen: false,
-    activeNoteScope: 'chat',
   }
 }
 

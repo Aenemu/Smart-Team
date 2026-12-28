@@ -67,7 +67,7 @@ function createChatListView(deps) {
             }).catch((k)=>deps.showError(k.message));
         });
         const b = document.createElement("button");
-        b.type = "button", b.className = "btn btn-ghost", b.textContent = o("匯出記錄"), b.addEventListener("click", ()=>{
+        b.type = "button", b.className = "btn btn-ghost", b.textContent = o("匯出聊天文字"), b.addEventListener("click", ()=>{
             deps.state.chatMenuChatId = void 0, t(), a(E);
         });
         const d = document.createElement("button");
@@ -92,9 +92,11 @@ function createChatListView(deps) {
     function o(E) {
         return translateUi(E, u());
     }
-    function a(E) {
+    async function a(E) {
         try {
-            const x = new Date, C = _a(deps.getStore(), E, x), p = new Blob([
+            const full = await loadStore();
+            if (!full.chatsById[E.id]) throw Error("群聊已移除。");
+            const x = new Date, C = _a(full, full.chatsById[E.id], x), p = new Blob([
                 C
             ], {
                 type: "text/markdown;charset=utf-8"
@@ -139,12 +141,20 @@ function createChatListView(deps) {
         deps.iframeHost.removeChat(E), deps.applyStore(x.store ?? createDefaultStore());
     }
     async function g(E) {
-        var p, b;
-        const x = await loadStore(), C = x.chatsById[E];
-        if (!C) throw new Error(`找不到群聊：${E}`);
-        for (const d of C.roleIds)delete x.rolesById[d];
-        for (const d of C.messageIds)delete x.messagesById[d];
-        x.chatOrder = x.chatOrder.filter((d)=>d !== C.id), delete x.chatsById[C.id], x.currentChatId === C.id && (x.currentChatId = x.chatOrder[0]), (p = x.viewState) != null && p.chatReadSeqById && delete x.viewState.chatReadSeqById[C.id], (b = x.viewState) != null && b.chatHasNewMessageById && delete x.viewState.chatHasNewMessageById[C.id], await saveStore(x), deps.iframeHost.removeChat(E), deps.applyStore(x);
+        const state = await updateStoreQueued(store => {
+            const chat = store.chatsById[E];
+            if (!chat) throw new Error("找不到群聊：" + E);
+            for (const id of chat.roleIds) delete store.rolesById[id];
+            for (const id of chat.messageIds) delete store.messagesById[id];
+            store.chatOrder = store.chatOrder.filter(id => id !== E);
+            delete store.chatsById[E];
+            if (store.currentChatId === E) store.currentChatId = store.chatOrder[0];
+            delete store.viewState?.chatReadSeqById?.[E];
+            delete store.viewState?.chatHasNewMessageById?.[E];
+            return store;
+        });
+        deps.iframeHost.removeChat(E);
+        deps.applyStore(state);
     }
     return {
         renderChatList: t,

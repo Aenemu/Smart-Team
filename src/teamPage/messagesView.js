@@ -1,4 +1,4 @@
-const Vc = 400, Zc = 1200, Yc = 48, Jr = 12, Xc = 148, Qc = 80, Jc = new Ne({
+const Zc = 1200, Jr = 12, Xc = 148, Qc = 80, Jc = new Ne({
     html: !1,
     linkify: !0,
     breaks: !0
@@ -14,118 +14,77 @@ function isStructuredFailureReason(e) {
 function createMessagesView(e) {
     let t, n, r = defaultMessageHighlightColor, u = !1, o = !1, a;
     const i = new Map, s = new Map;
-    function stMessageList(el) {
-        let current;
-        const gap = ()=>el.scrollHeight - el.clientHeight - el.scrollTop;
-        let follow = true;
-        el.addEventListener('scroll', ()=>{
-            follow = gap() <= Yc;
-        }, {
-            passive: true
-        });
-        el.addEventListener('load', (event)=>{
-            if (follow && event.target.tagName === 'IMG') el.scrollTop = el.scrollHeight;
-        }, true);
-        function begin(id, preserve) {
-            const changed = current !== id;
-            const top = el.scrollTop;
-            const bottom = changed || !preserve && gap() <= Yc;
-            let anchor, offset;
-            if (!bottom && top > 0) {
-                const edge = el.getBoundingClientRect().top;
-                const rows = el.children;
-                let lo = 0, hi = rows.length;
-                while(lo < hi){
-                    const mid = lo + hi >> 1;
-                    if (rows[mid].getBoundingClientRect().bottom <= edge) lo = mid + 1;
-                    else hi = mid;
-                }
-                for(let i = lo; i < rows.length; i++){
-                    if (rows[i].dataset.messageId) {
-                        anchor = rows[i].dataset.messageId;
-                        offset = rows[i].getBoundingClientRect().top - edge;
-                        break;
-                    }
-                }
-            }
-            return {
-                id,
-                top,
-                bottom,
-                anchor,
-                offset,
-                rows: []
-            };
+    const historyView = createHistoryView(e);
+    const viewport = createMessageViewport(e.messagesEl);
+    let dividerNodes = new Map();
+    let renderedChatId;
+
+    function renderMessages() {
+        const chat = e.getCurrentChat();
+        const latest = chat ? e.getCurrentMessages() : [];
+        const messages = historyView.select(chat,latest);
+        const plan = viewport.begin(chat?.id, e.state.preserveNextMessageScroll);
+        const cache = e.state.messageNodeCache;
+        if (chat?.id !== renderedChatId) {
+            cache.clear();
+            dividerNodes.clear();
+            renderedChatId = chat?.id;
         }
-        function commit(plan) {
-            const { id, top, bottom, anchor, offset, rows } = plan;
-            const wanted = new Set(rows);
-            let cursor = el.firstElementChild, ref;
-            for (const row of rows){
-                if (cursor !== row) {
-                    if (cursor && !wanted.has(cursor) && row.parentNode !== el) el.replaceChild(row, cursor);
-                    else el.insertBefore(row, cursor);
-                }
-                if (anchor && row.dataset.messageId === anchor) ref = row;
-                cursor = row.nextElementSibling;
-            }
-            while(cursor){
-                const next = cursor.nextElementSibling;
-                el.removeChild(cursor);
-                cursor = next;
-            }
-            current = id;
-            follow = bottom;
-            if (bottom) el.scrollTop = el.scrollHeight;
-            else if (ref) el.scrollTop += ref.getBoundingClientRect().top - el.getBoundingClientRect().top - offset;
-            else el.scrollTop = top;
-        }
-        return {
-            begin,
-            commit
-        };
-    }
-    const scrollList = stMessageList(e.messagesEl);
-    function l() {
-        var z;
-        const m = e.getCurrentChat(), I = e.getCurrentMessages();
-        f(I);
-        const plan = scrollList.begin(m?.id, e.state.preserveNextMessageScroll);
-        if (!m) {
+        pruneMessageCache(cache, messages);
+        releaseUnusedImages(messages);
+        if (!chat) {
             plan.rows.push(e.emptyCard("選擇一個群聊", "左側群聊列表會顯示最近摘要、狀態和更新時間。"));
-            return scrollList.commit(plan);
+            return viewport.commit(plan);
         }
-        const M = (z = e.renderOrchestrationStatus) == null ? void 0 : z.call(e);
-        if (M && plan.rows.push(M), I.length === 0) {
-            const q = e.getCurrentRoles(), j = getChatStartupNotice(m, q);
-            q.length === 0 ? plan.rows.push(St("尚未加入智能體", "每個群聊可各加入一位 ChatGPT、Claude、Gemini 和 Grok。")) : plan.rows.push(j ? e.emptyCard(j.title, j.body) : e.emptyCard("等待第一條訊息", "直接傳送會記錄訊息；@ 人員或 @所有人 後觸發回覆。"));
+        historyView.controls(plan,chat,latest);
+        const roles = e.getCurrentRoles();
+        const status = e.renderOrchestrationStatus?.();
+        if (status) plan.rows.push(status);
+        if (!messages.length) {
+            const notice = getChatStartupNotice(chat, roles);
+            if (!roles.length) plan.rows.push(St("尚未加入智能體", "每個群聊可各加入一位 ChatGPT、Claude、Gemini 和 Grok。"));
+            else if (notice) plan.rows.push(e.emptyCard(notice.title, notice.body));
+            else plan.rows.push(e.emptyCard("等待第一條訊息", "直接傳送給全體，或用 @ 指定智能體。"));
         }
-        for (const q of buildChatRenderItems(I, e.getCurrentRoles())){
-            if (q.type === "time") {
-                const j = document.createElement("div");
-                j.className = "message-time-divider", j.textContent = q.label, plan.rows.push(j);
+        const nextDividers = new Map();
+        const pending = new Set();
+        for (const item of buildChatRenderItems(messages, roles)) {
+            if (item.type === "time") {
+                const divider = reuseTimeDivider(dividerNodes, item);
+                nextDividers.set(item.id, divider);
+                plan.rows.push(divider);
                 continue;
             }
-            plan.rows.push(E(q.message, q.showName, q.showAvatar));
+            const message = item.message;
+            if (message.type === "assistant" && message.status === "pending" && message.roleId) pending.add(message.roleId);
+            plan.rows.push(renderMessageRow(message, item.showName, item.showAvatar));
         }
-        const P = new Set(I.filter((q)=>q.type === "assistant" && q.status === "pending" && q.roleId).map((q)=>q.roleId));
-        for (const q of getVisibleThinkingRoles(e.getCurrentRoles()).filter((j)=>!P.has(j.id)))plan.rows.push(et(q));
-        for (const q of getStoppedReplyRoles(e.getCurrentRoles()))plan.rows.push(et(q));
-        scrollList.commit(plan);
+        dividerNodes = nextDividers;
+        for (const role of getVisibleThinkingRoles(roles)) if (!pending.has(role.id)) plan.rows.push(et(role));
+        for (const role of getStoppedReplyRoles(roles)) plan.rows.push(et(role));
+        viewport.commit(plan);
         st();
     }
-    function E(m, I = !0, c = !0) {
+
+    function renderMessageRow(m, I = true, c = true) {
         var At;
-        const v = vt(m, I, c), _ = e.state.messageNodeCache.get(m.id);
-        if ((_ == null ? void 0 : _.signature) === v) return _.node;
-        const M = Me(m, I, c);
-        if (_ != null && _.streamingSignature && M && _.streamingSignature === M && C(_.node, m)) return x(m.id, v, _.node, M), _.node;
+        const {signature, streamingSignature} = messageSignatures(m, I, c);
+        const cached = e.state.messageNodeCache.get(m.id);
+        if (cached?.signature === signature) return cached.node;
+        if (streamingSignature && cached?.streamingSignature === streamingSignature && updateStreamingBody(cached.node, m)) {
+            cached.signature = signature;
+            return cached.node;
+        }
+        const remember = node => {
+            e.state.messageNodeCache.set(m.id, {signature, node, streamingSignature});
+            return node;
+        };
         const P = document.createElement("article");
         if (P.className = `message-row message ${m.type}${I ? "" : " compact"}${c ? "" : " no-avatar"}`, P.dataset.messageId = m.id, m.type === "system") {
             const ue = document.createElement("div");
             ue.className = "message-system-pill";
             const fe = X(m);
-            return fe && ue.append(fe), ue.append(document.createTextNode(m.content)), P.append(ue), x(m.id, v, P, M), P;
+            return fe && ue.append(fe), ue.append(document.createTextNode(m.content)), P.append(ue), remember(P);
         }
         const z = document.createElement("div");
         z.className = "message-inner";
@@ -164,20 +123,9 @@ function createMessagesView(e) {
                 activateOnPointerDown: !0
             })) : m.roleId && m.status === "error" && fe ? ue.append(G("重新回覆", "retry", ()=>e.retryRoleReply(fe, m.id).catch((me)=>e.showError(me instanceof Error ? me.message : String(me))))) : m.roleId && (fe == null ? void 0 : fe.modelSource) === "external" ? ue.append(G("重新回覆", "retry", ()=>e.retryRoleReply(fe, m.id).catch((me)=>e.showError(me instanceof Error ? me.message : String(me))))) : m.roleId && (ue.append(G("跳轉到原始視窗", "jump", ()=>e.focusRoleFrame(m.chatId, m.roleId))), ue.append(G("重新同步完整回覆", "retry", ()=>F(m)))), m.content.trim() && (ue.append(G("引用回覆", "quote", ()=>e.setReference(m))), ue.append(G("複製回覆", "copy", (me)=>te(me, m)))), V.append(ue);
         }
-        return j.append(V), z.append(q, j), P.append(z), x(m.id, v, P, M), P;
+        return j.append(V), z.append(q, j), P.append(z), remember(P);
     }
-    function x(m, I, c, v) {
-        for(e.state.messageNodeCache.set(m, {
-            signature: I,
-            node: c,
-            streamingSignature: v
-        }); e.state.messageNodeCache.size > Vc;){
-            const _ = e.state.messageNodeCache.keys().next().value;
-            if (!_) return;
-            e.state.messageNodeCache.delete(_);
-        }
-    }
-    function C(m, I) {
+    function updateStreamingBody(m, I) {
         const c = m.querySelector(".message-body");
         return c ? (c.className = "message-body thinking-dots", c.replaceChildren(), I.content.trim() ? T(I) ? p(c, I.content) : b(c, I.content) : c.textContent = "正在回覆中 ", w(c, I), !0) : !1;
     }
@@ -248,7 +196,7 @@ function createMessagesView(e) {
         const c = document.createElement("a");
         c.href = I, c.download = m.fileName || "chatgpt-image.png", c.rel = "noreferrer", c.click();
     }
-    function f(m) {
+    function releaseUnusedImages(m) {
         const I = new Set(m.flatMap((c)=>c.attachments ?? []).filter((c)=>c.status === "ready").map((c)=>c.id));
         for (const c of i.keys())I.has(c) || h(c);
     }
@@ -383,14 +331,18 @@ function createMessagesView(e) {
     function Ct(m) {
         return m === "pass" ? "通過" : "不通過";
     }
-    function vt(m, I = !0, c = !0) {
-        var v, _;
-        return JSON.stringify({
+    function messageSignatures(m, I, c) {
+        const role = $e(m);
+        const fields = {
             type: m.type,
             roleId: m.roleId,
             roleName: m.roleName,
-            roleSite: (v = $e(m)) == null ? void 0 : v.chatSite,
-            content: m.content,
+            roleSite: role?.chatSite,
+            currentName: role?.name,
+            modelSource: role?.modelSource,
+            avatarColor: role?.avatarColor,
+            senderRoleId: m.senderRoleId,
+            senderName: m.senderName,
             contentFormat: m.contentFormat,
             attachments: m.attachments,
             createdAt: m.createdAt,
@@ -402,35 +354,18 @@ function createMessagesView(e) {
             orchestrationStageIndex: m.orchestrationStageIndex,
             orchestrationKind: m.orchestrationKind,
             orchestrationReviewResult: Oe(m),
-            highlights: (_ = e.getStore().messageHighlightsById) == null ? void 0 : _[m.id],
+            highlights: e.getStore().messageHighlightsById?.[m.id],
             targetRoleIds: m.targetRoleIds,
             mentionedRoleIds: m.mentionedRoleIds,
             mentionsAll: m.mentionsAll,
             showName: I,
             showAvatar: c
-        });
-    }
-    function Me(m, I = !0, c = !0) {
-        var v, _;
-        if (!(m.type !== "assistant" || m.status !== "pending")) return JSON.stringify({
-            type: m.type,
-            roleId: m.roleId,
-            roleName: m.roleName,
-            roleSite: (v = $e(m)) == null ? void 0 : v.chatSite,
-            contentFormat: m.contentFormat,
-            createdAt: m.createdAt,
-            status: m.status,
-            references: m.references,
-            orchestrationRunId: m.orchestrationRunId,
-            orchestrationRound: m.orchestrationRound,
-            orchestrationStageId: m.orchestrationStageId,
-            orchestrationStageIndex: m.orchestrationStageIndex,
-            orchestrationKind: m.orchestrationKind,
-            orchestrationReviewResult: Oe(m),
-            highlights: (_ = e.getStore().messageHighlightsById) == null ? void 0 : _[m.id],
-            showName: I,
-            showAvatar: c
-        });
+        };
+        const pending = m.type === "assistant" && m.status === "pending";
+        return {
+            signature: JSON.stringify({...fields, content:m.content}),
+            streamingSignature: pending ? JSON.stringify(fields) : undefined
+        };
     }
     function wt(m) {
         var _;
@@ -571,7 +506,7 @@ function createMessagesView(e) {
             J();
             return;
         }
-        const v = c.closest(".message-row[data-message-id]"), _ = v == null ? void 0 : v.dataset.messageId, M = _ ? e.getStore().messagesById[_] : void 0, P = m.toString().trim();
+        const v = c.closest(".message-row[data-message-id]"), _ = v == null ? void 0 : v.dataset.messageId, M = _ ? historyView.find(_) ?? e.getStore().messagesById[_] : void 0, P = m.toString().trim();
         if (!M || !P) {
             J();
             return;
@@ -635,7 +570,8 @@ function createMessagesView(e) {
         return roleMentionLabelOptionsFromSettings(e.getStore().settings);
     }
     return {
-        renderMessages: l
+        showLatest: historyView.reset,
+        renderMessages
     };
 }
 function closestMessageBody(e) {

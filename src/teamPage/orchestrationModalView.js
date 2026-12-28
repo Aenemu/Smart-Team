@@ -113,7 +113,7 @@ function createOrchestrationModalView(deps) {
             q.className = "orchestration-template-group-title", q.textContent = Gl(P);
             const j = document.createElement("div");
             j.className = "orchestration-template-list";
-            for (const V of lr.filter((W)=>W.category === P))j.append(N(V));
+            for (const V of orchestrationPresets.filter((W)=>W.category === P))j.append(N(V));
             z.append(q, j), c.append(z);
         }
         deps.orchestrationTemplateContentEl.append(c);
@@ -684,7 +684,7 @@ function Hl(e) {
     return builtinOrchestrationTemplateRoleNames().has(t);
 }
 function builtinOrchestrationTemplateRoleNames() {
-    return new Set(lr.flatMap((e)=>e.roles.map((t)=>normalizeTemplateRoleName(t.name))));
+    return new Set(orchestrationPresets.flatMap((e)=>e.roles.map((t)=>normalizeTemplateRoleName(t.name))));
 }
 function normalizeTemplateRoleName(e) {
     return e.trim().toLowerCase();

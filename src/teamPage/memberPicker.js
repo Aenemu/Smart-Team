@@ -1,5 +1,5 @@
-const De="全部",Xt=5,eo=["gemini","chatgpt","claude","deepseek","grok"];// One website identity per chat. Use the native role command to keep existing chats intact.
-function ll(deps) {
+// One website identity per chat. Use the native role command to keep existing chats intact.
+function createMemberPicker(deps) {
   const modal = deps.addPersonModalEl
   const close = deps.closeAddPersonEl
   const buttons = [...modal.querySelectorAll('button[data-site]')]
@@ -74,7 +74,6 @@ function ll(deps) {
       }
     })
   }
-  return {closePeopleModals,openAddPersonDialog,registerPeopleLibraryEvents,renderAddPersonDialog,renderTemplates(){}}
+  return {closePeopleModals,openAddPersonDialog,registerPeopleLibraryEvents,renderAddPersonDialog}
 }
 
-function to(e){return e==="chatgpt"?"ChatGPT":e==="claude"?"Claude":e==="deepseek"?"DeepSeek":e==="grok"?"Grok":"Gemini"}

@@ -18,6 +18,7 @@ const je = createIframeHost({
     log: xe
 }), runtimeClient = O0({
     getHostTabId: ()=>ne.hostTabId,
+    beforeSend: ()=>fh.showLatest(),
     applyStore: xt,
     refreshStore: _n,
     log: xe
@@ -87,7 +88,6 @@ const floatingWindow = createFloatingWindowControls({
     storeSummaryEl: domRefs.storeSummaryEl,
     chatListEl: domRefs.chatListEl,
     iframeHost: je,
-    getTemplates: Ko,
     getChatRecentSummary: (e)=>X0(e, ae),
     roleToneClass: En,
     roleAvatarLabel: xn,
@@ -131,7 +131,7 @@ const floatingWindow = createFloatingWindowControls({
 pr = composer.renderComposerState;
 gr = composer.insertMention;
 const Xm = composer.registerComposerEvents, Qm = composer.setReference;
-const memberPicker = ll({
+const memberPicker = createMemberPicker({
     getStore: ()=>ae,
     addPersonModalEl: domRefs.addPersonModalEl,
     closeAddPersonEl: domRefs.closeAddPersonEl,
@@ -197,7 +197,7 @@ const memberPicker = ll({
     reconnectRolesForSend: Cn,
     runCommand: ve,
     showError: ge
-}), sh = memberPicker.renderTemplates, Wo = memberPicker.renderAddPersonDialog, ch = memberPicker.openAddPersonDialog, lh = memberPicker.closePeopleModals, dh = memberPicker.registerPeopleLibraryEvents, fh = createMessagesView({
+}), Wo = memberPicker.renderAddPersonDialog, ch = memberPicker.openAddPersonDialog, lh = memberPicker.closePeopleModals, dh = memberPicker.registerPeopleLibraryEvents, fh = createMessagesView({
     state: ne,
     getStore: ()=>ae,
     messagesEl: domRefs.messagesEl,
@@ -265,14 +265,14 @@ async function _n(e = !0) {
         if (t.ok === !1) throw new Error(t.error || "讀取群聊數據失敗");
         t.controlStatus && (ne.controlStatus = t.controlStatus), xt(t.store ?? createDefaultStore());
     } catch (t) {
-        xt(createDefaultStore()), e && ge(t instanceof Error ? t.message : String(t));
+        e && ge(t instanceof Error ? t.message : String(t));
     }
 }
 function xt(e) {
     var n;
-    ne.store = e, ae = ne.store, ne.selectedChatId = pickSelectedChatId(ne);
+    ne.store = recentStoreView(e), ae = ne.store, ne.selectedChatId = pickSelectedChatId(ne);
     const t = Ye();
-    (!ne.selectedRoleId || !t.some((r)=>r.id === ne.selectedRoleId)) && (ne.selectedRoleId = (n = t[0]) == null ? void 0 : n.id), ne.selectedReference && ne.selectedReference.messageId && !yr().some((r)=>{
+    (!ne.selectedRoleId || !t.some((r)=>r.id === ne.selectedRoleId)) && (ne.selectedRoleId = (n = t[0]) == null ? void 0 : n.id), ne.selectedReference && ne.selectedReference.messageId && !(ae.historyCounts?.[ne.selectedChatId] > yr().length) && !yr().some((r)=>{
         var u;
         return r.id === ((u = ne.selectedReference) == null ? void 0 : u.messageId);
     }) && (ne.selectedReference = void 0), syncIframeHost(), Sn(), Wm();
@@ -287,9 +287,6 @@ function Ye() {
 function yr() {
     const e = Le();
     return e ? e.messageIds.map((t)=>ae.messagesById[t]).filter((t)=>!!t) : [];
-}
-function Ko() {
-    return listRoleTemplates(ae);
 }
 function syncIframeHost() {
     if (!Jn.isPrimary()) {
@@ -327,7 +324,7 @@ function handlePrimaryModeChange(e) {
 }
 function Sn() {
     otShowOrder();
-    Yo(), sh(), renderAgentControlSettings(), domRefs.externalModelsModalEl.hidden || th(), domRefs.orchestrationModalEl.hidden || ah(), Wo(), yn.render();
+    Yo(), renderAgentControlSettings(), domRefs.externalModelsModalEl.hidden || th(), domRefs.orchestrationModalEl.hidden || ah(), Wo(), yn.render();
 }
 function renderAgentControlSettings() {
     const e = ae.settings.agentControlEnabled;

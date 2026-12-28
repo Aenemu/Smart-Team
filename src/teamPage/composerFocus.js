@@ -8,12 +8,23 @@ function stProtectComposer(){
   const visible=el=>el?.isConnected&&!el.disabled&&el.getClientRects().length>0
   const modal=()=>document.querySelector('dialog[open],.modal-backdrop:not([hidden])')
   let last=input, timer
-  const focus=el=>el?.focus({preventScroll:true})
+  function focus(el){
+    if(!visible(el)||document.activeElement===el)return
+    // Preserve the live selection, never a stale copy of the draft.
+    const selection=el===input && typeof input.selectionStart==="number"
+      ? [input.selectionStart,input.selectionEnd,input.selectionDirection] : null
+    const value=input.value
+    el.focus({preventScroll:true})
+    if(selection && document.activeElement===input && input.value===value &&
+      (selection[0]!==input.selectionStart||selection[1]!==input.selectionEnd||selection[2]!==input.selectionDirection)){
+      input.setSelectionRange(...selection)
+    }
+  }
   function restore(){
     if(!locked()||!host.contains(document.activeElement))return
     const box=modal()
     if(box){
-      focus(box.contains(last)&&visible(last)?last:box.querySelector('input:not(:disabled),textarea,button:not(:disabled)'))
+      focus(box.contains(last)&&visible(last)?last:box.querySelector('input:not([type=hidden]):not(:disabled),textarea:not(:disabled),button:not(:disabled)'))
     }else focus(visible(last)&&last.matches('input,textarea,select,[contenteditable="true"]')?last:input)
   }
   // Let the site's synchronous selection and insertion complete first.

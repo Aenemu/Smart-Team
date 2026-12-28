@@ -240,7 +240,7 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
     const reference = deps.state.selectedReference
     clearComposerAfterSend(raw, reference)
     try {
-      await runCommandWithReconnect(deps, { chat, roles: targetResult.roles, type: 'GROUP_MESSAGE_SEND', payload: { chatId: chat.id, raw, reference } })
+      await runCommandWithReconnect(deps, { chat, roles: targetResult.roles, type: 'GROUP_MESSAGE_SEND', payload: { chatId: chat.id, raw, reference, requestId: globalThis.crypto?.randomUUID?.() } })
     } catch (error) {
       restoreComposerDraft(raw, reference)
       throw error
@@ -266,7 +266,7 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
       roleName: message.roleName,
       contentSnapshot: message.content,
     }
-    deps.messageInputEl.focus()
+    deps.messageInputEl.focus({ preventScroll: true })
     renderComposerState()
   }
 
@@ -307,7 +307,7 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
     deps.messageInputEl.value = inserted
     const nextCursor = prefix.length + label.length + 2
     deps.messageInputEl.setSelectionRange(nextCursor, nextCursor)
-    deps.messageInputEl.focus()
+    deps.messageInputEl.focus({ preventScroll: true })
     deps.mentionPanelEl.hidden = true
     renderComposerState()
   }
