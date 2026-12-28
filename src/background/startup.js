@@ -44,7 +44,7 @@ function getChatStatusFromRoles(e, t) {
 async function handleStoreGet(e, t) {
     return Jc(t, e.hostTabId), {
         ok: !0,
-        store: await loadStore(),
+        store: e.pageView ? await loadRecentStore() : await loadStore(),
         bindings: frameRegistry.list(),
         controlStatus: nm.status()
     };

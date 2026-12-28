@@ -221,7 +221,7 @@ function createRoleHandlers(deps) {
                 });
                 const { store: d, result: v } = await mutateStore((w)=>{
                     const b = requireStoredChat(w, p.chatId), R = requireRole(w, b.id, p.roleId), h = R.status === "thinking", y = R.status === "stopped";
-                    return R.status = "loading", h && R.lastPromptMessageId && (R.replyAttemptId = deps.newId("attempt")), y && (delete R.lastPromptMessageId, delete R.replyAttemptId), R.updatedAt = deps.now(), b.status = "initializing", b.updatedAt = R.updatedAt, {
+                    return R.status = "loading", h && R.lastPromptMessageId && !R.stPending && (R.replyAttemptId = deps.newId("attempt")), y && (delete R.lastPromptMessageId, delete R.replyAttemptId), R.updatedAt = deps.now(), b.status = "initializing", b.updatedAt = R.updatedAt, {
                         role: R,
                         iframeSrc: normalizeSupportedChatConversationUrl(R.geminiConversationUrl) ?? getDefaultChatSiteUrlForRole(R, w.settings.defaultChatSite)
                     };
@@ -252,7 +252,7 @@ function createRoleHandlers(deps) {
                     if (_.status !== "ready") throw new Error(`人員不可用：${_.name}`);
                     delete _.stSession;
                     delete _.stPending;
-                    const x = deps.newId("init"), T = deps.newId("attempt"), I = !_f(_);
+                    const x = deps.newId("init"), T = deps.newId("attempt"), I = !isCustomGpt(_);
                     return _.status = "thinking", _.lastPromptMessageId = x, _.replyAttemptId = T, _.updatedAt = b, m.status = "running", m.updatedAt = b, {
                         delivery: {
                             roleId: v,
@@ -264,7 +264,7 @@ function createRoleHandlers(deps) {
                                 roleId: v,
                                 messageId: x,
                                 replyAttemptId: T,
-                                content: otAllowSilence(pk(m, _, k, I, y.settings.language), T, normalizeLanguage(y.settings.language)),
+                                content: otAllowSilence(buildIdentityPrompt(_, k, I, y.settings.language), T, normalizeLanguage(y.settings.language)),
                                 includesPersona: I
                             }
                         }

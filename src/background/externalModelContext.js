@@ -1,9 +1,4 @@
-function Vr(e) {
-    return e.filter((t)=>!!(t != null && t.trim())).join(`
-
-`);
-}
-function gk(store, t, r, userMessage, roles, options = {}) {
+function buildExternalPrompt(store, t, r, userMessage, roles, options = {}) {
     var m, _, k;
     const s = externalContextMessages(store, t, r, userMessage), i = t.mode === "collaborative" ? "chat" : "role", c = i === "chat" ? (m = store.externalChatMemoriesById) == null ? void 0 : m[t.id] : (_ = store.externalRoleMemoriesById) == null ? void 0 : _[r.id], l = s.filter((x)=>x.seq > ((c == null ? void 0 : c.summarizedThroughSeq) ?? 0) && x.id !== userMessage.id), u = Math.max(240, options.maxContextChars ?? store.settings.maxContextChars), p = normalizeLanguage(store.settings.language), d = buildPromptWithExternalContext(t, r, userMessage, roles, l, u, options, p), v = joinSections([
         c != null && c.summary ? `${p === "en" ? "Conversation summary:" : "歷史摘要："}
@@ -38,7 +33,7 @@ ${h}` : void 0,
 }
 function buildPromptWithExternalContext(e, t, r, n, contextMessages, a, options, i) {
     var u;
-    const c = yf({
+    const c = buildGroupPrompt({
         chat: e,
         role: t,
         userMessage: r,
@@ -51,7 +46,7 @@ function buildPromptWithExternalContext(e, t, r, n, contextMessages, a, options,
         language: i
     });
     if (e.mode === "collaborative" || contextMessages.length === 0) return c;
-    const l = contextMessages.map((p)=>hs(p, i)).join(`
+    const l = contextMessages.map((p)=>formatContextMessage(p, i)).join(`
 
 `);
     return joinSections([
@@ -91,9 +86,3 @@ ${language === "en" ? "[Middle context omitted]" : "[中間上下文已省略]"}
 
 ${o}`;
 }
-function joinSections(e) {
-    return e.filter((t)=>!!(t != null && t.trim())).join(`
-
-`);
-}
-

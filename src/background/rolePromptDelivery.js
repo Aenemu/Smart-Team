@@ -16,7 +16,7 @@ function otFinishQuiet(e, store, chat, role, promptId, now) {
     const prompt = store.messagesById[promptId];
     if (prompt?.deliveryStatus?.[role.id]) {
         prompt.deliveryStatus[role.id] = 'received';
-        Pt(prompt);
+        refreshDeliveryStatus(prompt);
     }
     role.status = 'ready';
     role.updatedAt = now;
@@ -52,10 +52,10 @@ function otQuietReview(store, chat, run, stage, roleRun, at) {
         next: false
     };
 }
-function wo(input) {
-    const t = countLocalRoleHistory(input.messages, input.role, input.userMessage.id), r = kk(input.role, t), n = input.newId("attempt"), o = otInstruction(input), a = contextCharBudgetForRole(input.store, input.role);
+function buildRoleDeliveryPlan(input) {
+    const t = countLocalRoleHistory(input.messages, input.role, input.userMessage.id), r = shouldIncludePersona(input.role, t), n = input.newId("attempt"), o = getResponseInstruction(input.userMessage,input.store.settings.language), a = contextCharBudgetForRole(input.store, input.role);
     if (rr(input.role)) {
-        const l = requireExternalModelForRole(input.store, input.role), u = gk(input.store, input.chat, input.role, input.userMessage, input.roles, {
+        const l = requireExternalModelForRole(input.store, input.role), u = buildExternalPrompt(input.store, input.chat, input.role, input.userMessage, input.roles, {
             responseInstruction: o,
             maxContextChars: a
         });
@@ -75,7 +75,7 @@ function wo(input) {
     }
     const s = input.runtimeFrames.getByRole(input.chat.id, input.role.id);
     if (!(s != null && s.ready)) throw new Error("人員 iframe 尚未就緒，請先恢復人員");
-    const i = buildUnsyncedContext(input.chat, input.role, input.messages, input.userMessage, a, input.store.settings.language), c = yf({
+    const i = buildUnsyncedContext(input.chat, input.role, input.messages, input.userMessage, a, input.store.settings.language), c = buildGroupPrompt({
         chat: input.chat,
         role: input.role,
         userMessage: input.userMessage,
@@ -135,8 +135,8 @@ function applyExternalMemoryPatch(store, patch, timestamp) {
         updatedAt: timestamp
     };
 }
-function kk(e, t) {
-    return !_f(e) && t === 0;
+function shouldIncludePersona(role, historyCount) {
+    return !isCustomGpt(role) && historyCount === 0;
 }
 function countLocalRoleHistory(e, t, r) {
     return e.filter((n)=>n.id !== r && isRoleHistoryMessage(n, t.id)).length;
@@ -147,7 +147,7 @@ function isRoleHistoryMessage(message, roleId) {
     const r = (n = message.deliveryStatus) == null ? void 0 : n[roleId];
     return r === "sent" || r === "received";
 }
-function Ck(e, t) {
-    return e.orchestrationKind === "review" ? If(t) : void 0;
+function getResponseInstruction(message, language) {
+    return message.orchestrationKind === "review" ? If(language) : undefined;
 }
 

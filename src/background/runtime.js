@@ -1,6 +1,14 @@
 import {
   createLogger,
   updateStoreQueued,
+  withStoreLock,
+  loadRecentStore,
+  loadControlSettings,
+  switchStoredChat,
+  patchPromptAck,
+  patchRoomMetadata,
+  loadTaskView,
+  recentStoreView,
   createGroupRole,
   normalizeLanguage,
   localizedPrompts,
@@ -74,7 +82,7 @@ async function otPush(payload) {
 async function $m(store, options = {}) {
     return otPush({
         type: 'GROUP_STORE_UPDATED',
-        store,
+        store:recentStoreView(store),
         excludeTabId: options.excludeTabId
     });
 }

@@ -30,6 +30,11 @@ function createChatHandlers(deps) {
         {
             type: "GROUP_CHAT_SWITCH",
             handler: async (l, u)=>{
+                const view = l.pageView && await switchStoredChat(l.chatId,markChatRead,deps.now);
+                if (view) {
+                    await deps.broadcastStoreUpdated(view,Yt(l,u));
+                    return {ok:true,store:view};
+                }
                 const { store: p } = await mutateStore((d)=>{
                     const v = requireStoredChat(d, l.chatId);
                     d.currentChatId = v.id, markChatRead(d, v), v.updatedAt = deps.now();
@@ -118,9 +123,10 @@ function createChatHandlers(deps) {
                     ];
                     for (const m of y)delete b.messagesById[m];
                     R.messageIds = [], R.nextMessageSeq = 1, R.updatedAt = p;
+                    delete R.stQuiet; delete R.stQuietSeq; delete R.otWave;
                     for (const m of h){
                         const _ = b.rolesById[m];
-                        _ && (deps.runtimeFrames.removeRole(R.id, _.id), _.status = "loading", _.contextCursor = 0, _.updatedAt = p, delete _.geminiConversationId, delete _.geminiConversationUrl, delete _.lastPromptMessageId, delete _.replyAttemptId);
+                        _ && (deps.runtimeFrames.removeRole(R.id, _.id), _.status = "loading", _.contextCursor = 0, delete _.stSession, delete _.stPending, delete _.stQuietSeen, _.updatedAt = p, delete _.geminiConversationId, delete _.geminiConversationUrl, delete _.lastPromptMessageId, delete _.replyAttemptId);
                     }
                     return R.status = h.length > 0 ? "initializing" : "draft", markChatRead(b, R), {
                         chatId: R.id,

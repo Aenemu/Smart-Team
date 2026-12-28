@@ -266,7 +266,7 @@ async function ys(e, t, r, n = 0) {
                 startedAt: o
             };
             try {
-                const E = wo({
+                const E = buildRoleDeliveryPlan({
                     store: c,
                     chat: u,
                     role: I,
@@ -724,8 +724,5 @@ const cR = 12e4, uR = [
     4e3,
     8e3,
     15e3
-], dR = [
-    2e3,
-    8e3
 ];
 

@@ -71,6 +71,9 @@ export async function sendPromptDeliveryWithRetry(
   let lastReason = '发送失败'
 
   for (let attemptIndex = 0; attemptIndex <= retryDelays.length; attemptIndex += 1) {
+    if (attemptIndex > 0 && !await deps.isDeliveryStillActive(
+      input.chatId, input.delivery.roleId, input.messageId, input.delivery.message.replyAttemptId
+    )) return false
     const latestBinding = deps.getLatestBinding(input.chatId, input.delivery.roleId)
     const promptDelivery = latestBinding?.ready
       ? { ...input.delivery, tabId: latestBinding.tabId, frameId: latestBinding.frameId }

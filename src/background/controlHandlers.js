@@ -2,7 +2,8 @@ const ME = 3e5, Jf = 500;
 function createControlActionExecutor(deps) {
     return async (t)=>{
         try {
-            const r = await deps.loadStore();
+            const scoped=deps.loadTaskView && ['task.post','task.wait','task.read'].includes(t.action);
+            const r=scoped?await deps.loadTaskView(oo(t.payload,'chatId'),t.action==='task.post'?undefined:oo(t.payload,'messageId')):await deps.loadStore();
             if (!r.settings.agentControlEnabled) return controlFailure(t.id, "control_disabled", "Smart Team 尚未啟用本機智能體控制。", {
                 hint: "請在 Smart Team 頁面設定里開啟“本機智能體控制”。",
                 recoverable: !0
@@ -40,11 +41,11 @@ async function executeEnabledCommand(command, initialStore, deps) {
         case "roles.batchAdd":
             return batchAddRoles(command.payload, deps);
         case "task.post":
-            return postTask(command.payload, initialStore, deps);
+            return postTask(command.payload, initialStore, deps, command.id);
         case "task.read":
             return readTaskResult(initialStore, oo(command.payload, "chatId"), oo(command.payload, "messageId"));
         case "task.wait":
-            return waitForTask(command.payload, deps);
+            return waitForTask(command.payload, deps, initialStore);
         case "run.createAndPost":
             return zE(command.payload, initialStore, deps);
         default:
@@ -93,33 +94,38 @@ async function batchAddRoles(e, t) {
         items: Array.isArray(r.items) ? r.items : []
     });
 }
-async function postTask(payload, store, deps) {
+async function postTask(payload, store, deps, commandId) {
     const n = Lt(payload, "缺少任務參數"), o = Ut(n.chatId, "缺少群聊 ID"), a = Ut(n.content, "任務內容不能為空"), s = n.target ?? "all", i = await routeOk(deps, {
         type: "GROUP_MESSAGE_SEND",
         chatId: o,
         raw: buildTaskRaw(store, o, s, a),
+        requestId: n.requestId ?? commandId,
         publisherId: n.publisherId ?? store.chatsById[o]?.publisherId,
         reference: n.reference
     });
     return {
         message: i.message,
+        duplicate:!!i.duplicate,
         deliveries: i.deliveries
     };
 }
-async function waitForTask(payload, deps) {
-    const r = Lt(payload, "缺少等待任務參數"), n = Ut(r.chatId, "缺少群聊 ID"), o = Ut(r.messageId, "缺少訊息 ID"), a = readPositiveNumber(r.timeoutMs) ?? ME, s = deps.now();
-    for(; deps.now() - s <= a;){
-        const i = await deps.loadStore(), c = readTaskResult(i, n, o);
-        if (c.pendingRoleIds.length === 0) return {
-            ...c,
-            timedOut: !1
-        };
-        await deps.waitFor(Jf);
+async function waitForTask(payload,deps,initial) {
+    const chatId=oo(payload,'chatId'),messageId=oo(payload,'messageId');
+    const deadline=deps.now()+(readPositiveNumber(payload.timeoutMs)??ME);
+    let view=initial, revision, result;
+    for(;;){
+        view??=deps.loadTaskView?await deps.loadTaskView(chatId,messageId,revision):await deps.loadStore();
+        if(view.settings?.agentControlEnabled===false)throw Error('本機智能體控制已關閉');
+        if(!result||view.revision==null||revision!==view.revision){
+            revision=view.revision;
+            result=readTaskResult(view,chatId,messageId);
+        }
+        view=undefined;
+        if(!result.pendingRoleIds.length&&!result.waveActive)return {...result,timedOut:false};
+        const left=deadline-deps.now();
+        if(left<=0)return {...result,timedOut:true};
+        await deps.waitFor(Math.min(left,Jf));
     }
-    return {
-        ...readTaskResult(await deps.loadStore(), n, o),
-        timedOut: !0
-    };
 }
 async function zE(payload, initialStore, deps) {
     const n = Lt(payload, "缺少一鍵運行參數"), o = Lt(n.chat, "缺少群聊參數"), a = Lt(n.task, "缺少任務參數"), s = isControlRecord(n.options) ? n.options : {}, i = await resolveRunChat(o, initialStore, deps), c = Array.isArray(n.roles) ? n.roles : [];
@@ -236,7 +242,7 @@ function buildTaskRaw(store, t, target, content) {
 async function waitForReadyRoles(e, timeoutMs, deps) {
     const n = deps.now();
     for(; deps.now() - n <= timeoutMs;){
-        const l = await deps.loadStore(), u = l.chatsById[e];
+        const l = await (deps.loadTaskView?.(e) ?? deps.loadStore()), u = l.chatsById[e];
         if (!u) throw new Error(`找不到群聊：${e}`);
         const d = u.roleIds.map((h)=>l.rolesById[h]).filter((h)=>!!h).filter((h)=>h.modelSource !== "external"), v = deps.runtimeFrames.list(), w = d.filter((h)=>v.some((y)=>y.chatId === u.id && y.roleId === h.id && y.ready)).map((h)=>h.id), b = d.filter((h)=>h.status === "error").map((h)=>h.id), R = d.map((h)=>h.id).filter((h)=>!w.includes(h) && !b.includes(h));
         if (R.length === 0) return {
@@ -248,7 +254,7 @@ async function waitForReadyRoles(e, timeoutMs, deps) {
         };
         await deps.waitFor(Jf);
     }
-    const o = await deps.loadStore(), a = o.chatsById[e], s = deps.runtimeFrames.list(), i = (a == null ? void 0 : a.roleIds) ?? [], c = i.filter((l)=>s.some((u)=>u.chatId === e && u.roleId === l && u.ready));
+    const o = await (deps.loadTaskView?.(e) ?? deps.loadStore()), a = o.chatsById[e], s = deps.runtimeFrames.list(), i = (a == null ? void 0 : a.roleIds) ?? [], c = i.filter((l)=>s.some((u)=>u.chatId === e && u.roleId === l && u.ready));
     return {
         chatId: e,
         readyRoleIds: c,

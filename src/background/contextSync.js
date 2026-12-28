@@ -1,49 +1,38 @@
-function getUnsyncedMessagesForRole(chat, role, messages, userMessage) {
-    const o = new Map(messages.map((a)=>[
-            a.id,
-            a
-        ]));
-    return chat.messageIds.map((a)=>o.get(a)).filter((a)=>!!a).filter((a)=>a.id !== userMessage.id && (a.seq > role.contextCursor && a.roleId !== role.id || chat.otWave?.second && chat.otWave.messageId === userMessage.id && a.sourceMessageId === userMessage.id && a.status === "received")).filter((a)=>isMessageVisibleToRole(a, role.id)).filter((a)=>!!a.content.trim());
-}
-function buildUnsyncedContext(e, t, r, n, o = 6e3, a) {
-    const s = getUnsyncedMessagesForRole(e, t, r, n), i = s.map((l)=>hs(l, a)).join(`
-
-`), c = truncateLatest(i, o);
-    return {
-        messages: s,
-        contextText: c.text,
-        omittedEarlyContext: c.omitted,
-        latestSeq: getLatestMessageSeq(e, r)
-    };
-}
-function getLatestMessageSeq(e, t) {
-    const r = new Map(t.map((n)=>[
-            n.id,
-            n
-        ]));
-    return e.messageIds.reduce((n, o)=>{
-        const a = r.get(o);
-        return a ? Math.max(n, a.seq) : n;
-    }, 0);
-}
-function hs(message, languageInput) {
-    const r = normalizeLanguage(languageInput);
-    return `${message.type === "assistant" ? message.roleName ?? (r === "en" ? "Person" : "人員") : message.type === "user" ? message.senderName ?? (r === "en" ? "User" : "使用者") : r === "en" ? "System" : "系統"}${r === "en" ? ": " : "："}${message.content}`;
-}
-function isMessageVisibleToRole(e, t) {
-    var r;
-    return e.type !== "user" || !((r = e.targetRoleIds) != null && r.length) ? !0 : e.targetRoleIds.includes(t);
-}
-function truncateLatest(e, t) {
-    return t <= 0 ? {
-        text: "",
-        omitted: e.length > 0
-    } : e.length <= t ? {
-        text: e,
-        omitted: !1
-    } : {
-        text: e.slice(e.length - t).trimStart(),
-        omitted: !0
-    };
+// One pass in chat order. The cursor tracks all messages in this snapshot,
+// including ones hidden from this recipient. Only visible items enter the prompt.
+function buildUnsyncedContext(chat, role, messages, userMessage, budget = 6000, language) {
+    const byId = new Map(messages.map(item => [item.id, item]));
+    const followUp = chat.otWave?.second && chat.otWave.messageId === userMessage.id;
+    const visible = [];
+    let latestSeq = 0;
+    for (const id of chat.messageIds) {
+        const item = byId.get(id);
+        if (!item) continue;
+        latestSeq = Math.max(latestSeq, item.seq);
+        if (id === userMessage.id || !isMessageVisibleToRole(item, role.id)) continue;
+        const newFromOthers = item.seq > role.contextCursor && item.roleId !== role.id;
+        const inCurrentRound = followUp && item.sourceMessageId === userMessage.id && item.status === "received";
+        if ((newFromOthers || inCurrentRound) && item.content.trim()) visible.push(item);
+    }
+    const text = visible.map(item => formatContextMessage(item, language)).join("\n\n");
+    const context = truncateLatest(text, budget);
+    return {messages:visible, contextText:context.text, omittedEarlyContext:context.omitted, latestSeq};
 }
 
+function formatContextMessage(message, language) {
+    const english = normalizeLanguage(language) === "en";
+    let sender = english ? "System" : "系統";
+    if (message.type === "assistant") sender = message.roleName ?? (english ? "Person" : "人員");
+    if (message.type === "user") sender = message.senderName ?? (english ? "User" : "使用者");
+    return sender + (english ? ": " : "：") + message.content;
+}
+
+function isMessageVisibleToRole(message, roleId) {
+    return message.type !== "user" || !message.targetRoleIds?.length || message.targetRoleIds.includes(roleId);
+}
+
+function truncateLatest(text, budget) {
+    if (budget <= 0) return {text:"", omitted:text.length > 0};
+    if (text.length <= budget) return {text, omitted:false};
+    return {text:text.slice(-budget).trimStart(), omitted:true};
+}

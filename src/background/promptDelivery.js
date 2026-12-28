@@ -34,6 +34,7 @@ function createPromptSender({ log: e }) {
             });
         } catch (n) {
             const o = n instanceof Error && n.message.includes("Could not establish connection") ? "SEND_FAILED" : "UNKNOWN";
+            if(n instanceof Error && /message (?:port|channel) closed|disconnected port|timeout|timed out|接收端已關閉/i.test(n.message)) n.noRetry=true;
             throw e.warn("prompt:send:failed", {
                 chatId: t.message.chatId,
                 roleId: t.roleId,

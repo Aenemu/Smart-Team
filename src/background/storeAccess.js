@@ -1,6 +1,6 @@
 async function mutateStore(e) {
-    return updateStoreQueued(async (t)=>{
-        const r = await stTransaction(t, e);
+    return updateStoreQueued(async (t,notes)=>{
+        const r = await stTransaction(t, e, notes);
         return {
             store: t,
             result: r
@@ -26,3 +26,7 @@ function requireRole(e, t, r) {
     return n;
 }
 
+
+async function mutateRoomMetadata(chatId,change){
+    return (await patchRoomMetadata(chatId,change)) ?? mutateStore(change);
+}

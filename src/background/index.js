@@ -1,4 +1,5 @@
 const otRoute = createMessageRouter([
+    {type:"ST_DIAGNOSTICS",handler:readTeamEvents},
     {
         type: "OT_COLLECT",
         handler: otCollect
@@ -48,7 +49,7 @@ const otRoute = createMessageRouter([
         runtimeFrames: frameRegistry,
         sendPrompt: fa
     }),
-    ...otHandlers({
+    ...createReplyHandlers({
         broadcastStoreUpdated: broadcastStoreUpdated,
         externalModelClient: Xn,
         getChatStatusFromRoles: getChatStatusFromRoles,
@@ -64,6 +65,7 @@ const otRoute = createMessageRouter([
         sendRoleMessage: sendRoleMessage
     })
 ]), wC = createControlActionExecutor({
+    loadTaskView,
     loadStore: loadStore,
     routeRuntimeMessage (e) {
         return Promise.resolve(routeMessage(e, {}));
@@ -80,7 +82,7 @@ backgroundLog.info("control-client:create", {
     extensionVersion: om()
 });
 const nm = createControlClient({
-    loadStore: loadStore,
+    loadStore: loadControlSettings,
     executeCommand: wC,
     getExtensionVersion () {
         return om();
@@ -100,14 +102,18 @@ const nm = createControlClient({
     }
 });
 let zc = !1;
-cleanupOrphanedImageAttachments().catch((e)=>{
-    backgroundLog.warn("image-attachments:orphan-cleanup-failed", {
-        error: br(e)
+function scheduleImageCleanup() {
+    withStoreLock(cleanupOrphanedImageAttachments).catch(error=>{
+        backgroundLog.warn("image-attachments:orphan-cleanup-failed",{error:br(error)});
     });
-});
+}
 async function cleanupOrphanedImageAttachments() {
-    const e = await loadStore(), t = new Set(Object.values(e.messagesById).flatMap((r)=>r.attachments ?? []).filter((r)=>r.status === "ready").map((r)=>r.id));
-    await imageAttachments.deleteOrphans(t);
+    const store = await loadStore();
+    const live = new Set();
+    for (const message of Object.values(store.messagesById)) {
+        for (const file of message.attachments ?? []) if (file.status === "ready") live.add(file.id);
+    }
+    await imageAttachments.deleteOrphans(live);
 }
 function Ts() {
     return backgroundLog.info("control-client:sync"), nm.sync();
@@ -153,12 +159,14 @@ async function bC() {
 extensionApi.runtime.onInstalled.addListener(()=>{
     try {
         backgroundLog.info("extension-installed"), initializeControlClient();
+        scheduleImageCleanup();
     } catch (e) {
         or("extension-installed:failed", e);
     }
 });
 var jc;
 (jc = extensionApi.runtime.onStartup) == null || jc.addListener(()=>{
+    scheduleImageCleanup();
     initializeControlClient();
 });
 var Bc, Fc;
@@ -174,7 +182,7 @@ extensionApi.runtime.onMessage.addListener((e, t, r)=>{
             ok: !0,
             tabId: ((n = t.tab) == null ? void 0 : n.id) ?? null
         }), !0;
-        Promise.resolve().then(()=>routeMessage(e, t)).then((o)=>Qn(r, o)).catch((o)=>{
+        Promise.resolve().then(()=>routeMessage(e, t)).then((o)=>Qn(r, o?.store && e.pageView && t.url?.split(/[?#]/)[0]===extensionApi.runtime.getURL("team.html") ? {...o,store:recentStoreView(o.store)} : o)).catch((o)=>{
             const a = br(o);
             backgroundLog.warn("message-handler:failed", {
                 type: e == null ? void 0 : e.type,
