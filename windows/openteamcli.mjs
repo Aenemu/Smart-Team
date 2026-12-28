@@ -57,6 +57,7 @@ export function buildCliRequest(argv) {
 
   if (group === 'task') {
     if (subcommand === 'post') return command('task.post', {
+      ...(options['request-id'] ? {requestId:requireOption(options,'request-id')} : {}),
       chatId: requireOption(options, 'chat'),
       target: parseTarget(options.target ?? 'all'),
       content: requireOption(options, 'content'),
@@ -316,7 +317,7 @@ export function help() {
       'openteamcli daemon start|status|stop|restart|logs',
       'openteamcli chat list|get|create|activate|initialize',
       'openteamcli role batch-add --chat <chatId> --file roles.json',
-      'openteamcli task post|wait|read',
+      'openteamcli task post [--request-id ID] | wait | read',
       'openteamcli run create-and-post --file task.json --wait',
     ],
   }

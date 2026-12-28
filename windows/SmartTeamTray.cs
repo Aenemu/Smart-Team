@@ -4,7 +4,7 @@ using System.Drawing;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
-[assembly:System.Reflection.AssemblyVersion("1.1.2.0")]
+[assembly:System.Reflection.AssemblyVersion("1.3.1.0")]
 [assembly:System.Reflection.AssemblyProduct("Smart Team")]
 class SmartTeamTray : ApplicationContext {
  const string title="Smart Team";
@@ -52,17 +52,22 @@ class SmartTeamTray : ApplicationContext {
  void Restart(object o,EventArgs a){try{Stop();Start();}catch(Exception e){status=e.Message;} Check(o,a);}
  SmartTeamTray(){
   var menu=new ContextMenuStrip();
-  info=new ToolStripMenuItem();info.Enabled=false;menu.Items.Add(info);
+  menu.Font=SystemFonts.MenuFont;
+  menu.ShowImageMargin=false;
+  menu.ShowCheckMargin=false;
+  menu.RenderMode=ToolStripRenderMode.System;
+  info=new ToolStripMenuItem();info.Enabled=true;info.Click+=Show;menu.Items.Add(info);
   menu.Items.Add("查看狀態",null,Show);
   menu.Items.Add("重新啟動",null,Restart);
   menu.Items.Add("停止並退出",null,delegate{ExitThread();});
+  foreach(ToolStripItem item in menu.Items)item.Padding=new Padding(6,4,6,4);
   icon.ContextMenuStrip=menu;
   icon.Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);icon.DoubleClick+=Show;
   Start();icon.Visible=true;Check(null,null);
   timer.Interval=1500;timer.Tick+=Check;timer.Start();
  }
  protected override void ExitThreadCore(){
-  timer.Stop();icon.Visible=false;icon.Dispose();Stop();base.ExitThreadCore();
+  timer.Stop();icon.Visible=false;icon.ContextMenuStrip.Dispose();icon.Dispose();Stop();base.ExitThreadCore();
  }
  [STAThread] static int Main(){
   bool first;

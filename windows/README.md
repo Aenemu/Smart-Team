@@ -1,4 +1,4 @@
-# Smart Team 1.1.2 · Windows 本機控制
+# Smart Team 1.3.1 · Windows 本機控制
 
 一般聊天只需瀏覽器擴充套件。這個選用的通知區工具讓本機 CLI 連接擴充套件，不需要掛著命令列視窗。採用 OpenTeam CLI 與 daemon，沿用其指令及通訊協定。
 
@@ -22,8 +22,16 @@ node .\openteamcli.mjs chat list
 在原始碼 windows 資料夾開啟 PowerShell，使用 .NET Framework 4.x 編譯器。
 
 ~~~powershell
-& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /win32icon:Smart-Team.ico /out:Smart-Team-Tray.exe SmartTeamTray.cs
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /r:System.Windows.Forms.dll /r:System.Drawing.dll /win32manifest:SmartTeamTray.manifest /win32icon:Smart-Team.ico /out:Smart-Team-Tray.exe SmartTeamTray.cs
 ~~~
 
 Required Notice: Copyright (c) 2026 OpenTeam contributors.
 依 PolyForm Noncommercial License 1.0.0 提供。來源 https://github.com/afumu/openteam
+
+## 任務重試
+
+用本版 CLI 執行 `task post` 時，可加 `--request-id demo-001`。同一群聊重試同一任務時沿用原識別碼，另發新任務時換新碼。識別碼限 1–128 個英數字元或點、冒號、底線、連字號，不要使用私人資訊。若清空過群聊或刪除原訊息，請先核對歷史再決定是否重試。未指定識別碼時，每次獨立執行 CLI 都視為新任務。
+
+若原任務失敗或收到空白回覆，請先核對原始視窗，再針對失敗成員重新回覆。相同識別碼不會自動重送。
+
+新版托盤支援各螢幕獨立縮放。更新時請先選「停止並退出」，再啟動新版 EXE。
