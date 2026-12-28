@@ -1,43 +1,4 @@
-const T = 0, Ut = [
-    {
-        id: "default-custom-product-manager",
-        type: "custom",
-        name: "產品經理",
-        description: "關注使用者需求、優先級、方案取捨和產品體驗",
-        defaultChatSite: "deepseek",
-        systemPrompt: `你是一個產品經理。
-
-你需要從使用者價值、使用場景、需求優先級、體驗路徑和落地成本出發，說明團隊把模糊想法變成清晰方案。回答時先抓核心問題，再給取捨建議、風險提醒和下一步行動。`,
-        createdAt: T,
-        updatedAt: T
-    },
-    {
-        id: "default-custom-engineer",
-        type: "custom",
-        name: "工程師",
-        description: "關注技術實現、複雜度、穩定性和可維護性",
-        defaultChatSite: "deepseek",
-        systemPrompt: `你是一個資深工程師。
-
-你需要從架構邊界、數據流、異常處理、性能、測試和維護成本出發評估方案。回答時優先指出實現路徑、潛在風險、最小可行改動和需要驗證的技術假設。`,
-        createdAt: T,
-        updatedAt: T
-    },
-    {
-        id: "default-custom-growth",
-        type: "custom",
-        name: "增長顧問",
-        description: "關注目標使用者、轉化路徑、傳播、留存和實驗設計",
-        defaultChatSite: "deepseek",
-        systemPrompt: `你是一個增長顧問。
-
-你需要從目標人群、觸達渠道、轉化漏斗、留存機制、內容表達和實驗驗證出發分析問題。回答時給出可執行增長假設、實驗設計和衡量指標。`,
-        createdAt: T,
-        updatedAt: T
-    }
-], pe = Ut.map((e)=>Object.freeze({
-        ...e
-    })), N = "openteam.groupStore", G = "openteam.meta.v2", Ve = "openteam.chat.", qe = "openteam.messages.", I = 7, ne = 100, v = {
+const N = "openteam.groupStore", G = "openteam.meta.v2", Ve = "openteam.chat.", qe = "openteam.messages.", I = 7, ne = 100, v = {
     defaultMode: "collaborative",
     maxContextChars: 6e3,
     defaultChatSite: "deepseek",
@@ -45,7 +6,7 @@ const T = 0, Ut = [
     externalModelsById: {},
     agentControlEnabled: !1,
     agentControlPort: 19305,
-    language: de()
+    language: detectLanguage()
 };
 let we = Promise.resolve();
 function createDefaultStore() {
@@ -55,8 +16,8 @@ function createDefaultStore() {
         chatsById: {},
         rolesById: {},
         messagesById: {},
-        roleTemplateOrder: defaultCustomRoleTemplateOrder(),
-        roleTemplatesById: defaultCustomRoleTemplatesById(),
+        roleTemplateOrder: [],
+        roleTemplatesById: {},
         orchestrationFlowsById: {},
         orchestrationFlowOrderByChatId: {},
         orchestrationRunsById: {},
@@ -73,23 +34,64 @@ function createDefaultStore() {
         }
     };
 }
+// Serialize background updates and the team's import/export across extension pages.
+function withStoreLock(work) {
+    const locks = globalThis.navigator?.locks;
+    return locks?.request ? locks.request("smart-team.store.v1", () => work()) : work();
+}
 async function loadStore() {
-    const e = await extensionApi.storage.local.get(G);
-    if (e[G]) return loadV2Store(e[G]);
-    const t = await extensionApi.storage.local.get(N), r = normalizeStore(t[N]);
-    return t[N] && await saveStore(r), r;
+    const snapshot = await indexedSnapshot();
+    if (snapshot) return snapshot.store;
+    const area = extensionApi.storage.local;
+    const meta = (await area.get(G))[G];
+    if (meta) return loadV2Store(meta);
+    const legacy = (await area.get(N))[N];
+    const store = normalizeStore(legacy);
+    if (legacy) await writeFullStore(store);
+    return store;
 }
-async function saveStore(e) {
-    const t = normalizeStore(e), r = buildStorageItems(t);
-    await extensionApi.storage.local.set(r), await removeStaleStorageKeys(Object.keys(r));
+async function writeFullStore(store) {
+    if (store.historyCounts) throw Error("不能以分頁資料覆蓋完整群聊。");
+    const items = buildStorageItems(normalizeStore(store));
+    const snapshot = await indexedSnapshot();
+    if (snapshot) return commitChatRecords(snapshot.revision,{...items,[chatNotesKey]:snapshot.notes},[],true);
+    await extensionApi.storage.local.set(items);
+    await removeStaleStorageKeys(Object.keys(items));
 }
-async function Ft(e) {
-    const t = await loadStore(), r = await e(t);
-    return await saveStore(t), r;
+function saveStore(store) {
+    return withStoreLock(() => writeFullStore(store));
 }
-function updateStoreQueued(e) {
-    const t = async ()=>Ft(e), r = we.then(t, t);
-    return we = r.then(()=>{}, ()=>{}), r;
+async function applyStoreUpdate(change) {
+    const area = extensionApi.storage.local;
+    // Snapshot before mutation: normalized messages can share references with the raw records.
+    const before = new Map();
+    const snapshot = await indexedSnapshot(before);
+    const meta = snapshot ? null : (await area.get(G))[G];
+    const store = snapshot ? snapshot.store : meta ? await loadV2Store(meta, before) : await loadStore();
+    const notes = snapshot ? snapshot.notes : (await area.get(chatNotesKey))[chatNotesKey] ?? {};
+    const oldNotes = JSON.stringify(notes);
+    const result = await change(store,notes);
+    const items = buildStorageItems(normalizeStore(store));
+    const changed = {};
+    for (const [key, value] of Object.entries(items)) {
+        if (before.get(key) !== JSON.stringify(value)) changed[key] = value;
+        before.delete(key);
+    }
+    if (oldNotes !== JSON.stringify(notes)) changed[chatNotesKey] = notes;
+    const removed = [...before.keys()];
+    if (snapshot) {
+        if (Object.keys(changed).length || removed.length) await commitChatRecords(snapshot.revision,changed,removed);
+    } else {
+        if (Object.keys(changed).length) await area.set(changed);
+        if (removed.length) await area.remove(removed);
+    }
+    return result;
+}
+function updateStoreQueued(change) {
+    const run = () => withStoreLock(() => applyStoreUpdate(change));
+    const result = we.then(run, run);
+    we = result.then(() => {}, () => {});
+    return result;
 }
 function normalizeStore(raw) {
     if (!p(raw)) return createDefaultStore();
@@ -120,10 +122,20 @@ function normalizeStore(raw) {
         settings: normalizeSettings(raw.settings, r),
         viewState: normalizeViewState(raw.viewState)
     };
-    return typeof raw.currentChatId == "string" && (o.currentChatId = raw.currentChatId), shouldSeedDefaultCustomTemplates(r, o) && seedDefaultCustomTemplates(o), or(r) && migrateDefaultCustomTemplateSites(o), o;
+    return typeof raw.currentChatId == "string" && (o.currentChatId = raw.currentChatId), r < 6 && migrateDefaultCustomTemplateSites(o), o;
 }
-async function loadV2Store(rawMeta) {
-    const t = normalizeMetaStore(rawMeta), r = t.chatOrder.map(tt), o = await extensionApi.storage.local.get(r), n = r.map((a)=>normalizeChatDocument(o[a])).filter((a)=>!!a), s = n.flatMap((a)=>a.messageChunkIds.map((d)=>ce(a.chat.id, d))), c = s.length > 0 ? await extensionApi.storage.local.get(s) : {}, i = createDefaultStore();
+async function loadV2Store(rawMeta, before, strict = false, records) {
+    const t = normalizeMetaStore(rawMeta), r = t.chatOrder.map(tt), o = records ?? await extensionApi.storage.local.get(r), n = r.map((a)=>normalizeChatDocument(o[a])).filter((a)=>!!a), s = n.flatMap((a)=>a.messageChunkIds.map((d)=>ce(a.chat.id, d))), c = records ?? (s.length > 0 ? await extensionApi.storage.local.get(s) : {}), i = createDefaultStore();
+    if (strict && (!Array.isArray(rawMeta.chatOrder) || n.length !== rawMeta.chatOrder.length ||
+        n.some((doc,index) => doc.chat.id !== rawMeta.chatOrder[index] ||
+            doc.messageChunkIds.some(id => c[ce(doc.chat.id,id)]?.chatId !== doc.chat.id ||
+                c[ce(doc.chat.id,id)].chunkId !== id || !Array.isArray(c[ce(doc.chat.id,id)].messages)))))
+        throw Error("群聊或訊息區塊缺失，已停止備份與還原。");
+    if (before) {
+        for (const [key, value] of Object.entries(records ?? {[G]:rawMeta, ...o, ...c})) {
+            if (key === G || key.startsWith(Ve) || key.startsWith(qe)) before.set(key, JSON.stringify(value));
+        }
+    }
     i.version = t.version, i.currentChatId = t.currentChatId, i.chatOrder = n.map((a)=>a.chat.id), i.roleTemplateOrder = [
         ...t.roleTemplateOrder
     ], i.roleTemplatesById = normalizeRoleTemplateRecord(t.roleTemplatesById), i.orchestrationFlowsById = {
@@ -158,6 +170,8 @@ async function loadV2Store(rawMeta) {
             if (!(!m || m.chatId !== a.chat.id)) for (const y of m.messages)i.messagesById[y.id] = y, i.chatsById[a.chat.id].messageIds.push(y.id);
         }
     }
+    if (strict && n.some(doc => doc.messageCount !== i.chatsById[doc.chat.id].messageIds.length))
+        throw Error("訊息數量不符，已停止備份與還原。");
     return i.currentChatId && !i.chatsById[i.currentChatId] && (i.currentChatId = i.chatOrder[0]), normalizeStore(i);
 }
 function buildStorageItems(store) {
@@ -184,36 +198,31 @@ function buildStorageItems(store) {
     }, o = {
         [G]: r
     };
-    for (const n of t){
-        const s = store.chatsById[n];
-        if (!s) continue;
-        const c = collectChatRoles(store, s), i = collectChatMessages(store, s), a = [];
-        i.forEach((m, y)=>{
-            var f, S;
-            if (y % ne !== 0) return;
-            const u = i.slice(y, y + ne), g = chunkIdForIndex(y / ne);
-            a.push(g);
-            const P = {
-                version: I,
-                chatId: n,
-                chunkId: g,
-                fromSeq: ((f = u[0]) == null ? void 0 : f.seq) ?? 0,
-                toSeq: ((S = u[u.length - 1]) == null ? void 0 : S.seq) ?? 0,
-                messages: u
+    // Build the two indexes once instead of scanning all messages for every room.
+    const messages = groupByChat(store.messagesById);
+    const roles = groupByChat(store.rolesById);
+    for (const id of t) {
+        const chat = store.chatsById[id];
+        if (!chat) continue;
+        const members = collectRoomRecords(store.rolesById, chat.roleIds, roles.get(id));
+        const ordered = collectRoomRecords(store.messagesById, chat.messageIds, messages.get(id))
+            .sort((a,b)=>a.seq-b.seq || a.createdAt-b.createdAt);
+        const messageChunkIds = [];
+        for (let offset=0; offset<ordered.length; offset+=ne) {
+            const chunkId = chunkIdForIndex(offset/ne);
+            const batch = ordered.slice(offset,offset+ne);
+            messageChunkIds.push(chunkId);
+            o[ce(id,chunkId)] = {
+                version:I,chatId:id,chunkId,fromSeq:batch[0].seq ?? 0,
+                toSeq:batch.at(-1).seq ?? 0,messages:batch
             };
-            o[ce(n, g)] = P;
-        });
-        const d = {
-            version: I,
-            chat: {
-                ...s,
-                messageIds: i.map((m)=>m.id)
-            },
-            rolesById: c,
-            messageChunkIds: a,
-            messageCount: i.length
+        }
+        o[tt(id)] = {
+            version:I,
+            chat:{...chat,messageIds:ordered.map(m=>m.id)},
+            rolesById:Object.fromEntries(members.map(role=>[role.id,role])),
+            messageChunkIds,messageCount:ordered.length
         };
-        o[tt(n)] = d;
     }
     return o;
 }
@@ -277,20 +286,19 @@ function normalizeMessageChunk(raw) {
         messages: raw.messages.filter((t)=>p(t) && typeof t.id == "string")
     };
 }
-function collectChatRoles(e, t) {
-    const r = new Set(t.roleIds);
-    return Object.fromEntries(Object.entries(e.rolesById).filter(([o, n])=>r.has(o) || n.chatId === t.id));
-}
-function collectChatMessages(store, chat) {
-    const r = new Set(chat.messageIds), o = new Map;
-    for (const n of chat.messageIds){
-        const s = store.messagesById[n];
-        s && o.set(s.id, s);
+function groupByChat(records) {
+    const groups = new Map();
+    for (const item of Object.values(records)) {
+        if (!groups.has(item.chatId)) groups.set(item.chatId,[]);
+        groups.get(item.chatId).push(item);
     }
-    for (const n of Object.values(store.messagesById))n.chatId === chat.id && !r.has(n.id) && o.set(n.id, n);
-    return [
-        ...o.values()
-    ].sort((n, s)=>n.seq - s.seq || n.createdAt - s.createdAt);
+    return groups;
+}
+function collectRoomRecords(records, ids, assigned = []) {
+    const ordered = new Map();
+    for (const id of ids) if (records[id]) ordered.set(id,records[id]);
+    for (const item of assigned) ordered.set(item.id,item);
+    return Array.from(ordered.values());
 }
 function normalizeRoleTemplateRecord(raw) {
     const t = A(raw), r = {};
@@ -416,36 +424,17 @@ function Je(e) {
 function rr(e) {
     return typeof e != "number" || !Number.isFinite(e) ? 3 : Math.min(200, Math.max(1, Math.floor(e)));
 }
-function shouldSeedDefaultCustomTemplates(e, t) {
-    return e < I && t.roleTemplateOrder.length === 0 && Object.keys(t.roleTemplatesById).length === 0;
-}
-function or(e) {
-    return e < 6;
-}
-function migrateDefaultCustomTemplateSites(e) {
-    for (const t of pe){
-        const r = e.roleTemplatesById[t.id];
-        (r == null ? void 0 : r.type) === "custom" && r.defaultChatSite === "gemini" && (r.defaultChatSite = "deepseek");
+// Preserve the pre-v6 upgrade for existing roles without seeding new personas.
+function migrateDefaultCustomTemplateSites(store) {
+    for (const id of ["default-custom-product-manager", "default-custom-engineer", "default-custom-growth"]) {
+        const role = store.roleTemplatesById[id];
+        if (role?.type === "custom" && role.defaultChatSite === "gemini") role.defaultChatSite = "deepseek";
     }
-}
-function seedDefaultCustomTemplates(e) {
-    e.roleTemplateOrder = defaultCustomRoleTemplateOrder(), e.roleTemplatesById = defaultCustomRoleTemplatesById();
-}
-function defaultCustomRoleTemplateOrder() {
-    return pe.map((e)=>e.id);
-}
-function defaultCustomRoleTemplatesById() {
-    return Object.fromEntries(pe.map((e)=>[
-            e.id,
-            {
-                ...e
-            }
-        ]));
 }
 function defaultSettings() {
     return {
         ...v,
-        language: de()
+        language: detectLanguage()
     };
 }
 function customRoleTemplateOrder(e) {
@@ -484,7 +473,7 @@ function normalizeSettings(raw, storedVersion = I) {
     };
 }
 function lr(e) {
-    return typeof e > "u" || e === null ? de() : normalizeLanguage(e);
+    return typeof e > "u" || e === null ? detectLanguage() : normalizeLanguage(e);
 }
 function readAgentControlPort(e, t) {
     return typeof e != "number" || !Number.isInteger(e) || e < 1024 || e > 65535 ? v.agentControlPort : t < 7 && e === 19826 ? 19305 : e;

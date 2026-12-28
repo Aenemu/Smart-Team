@@ -45,7 +45,7 @@ export type BackgroundToRoleMessage = SendPromptMessage | StopGenerationMessage 
 export type RoleToBackgroundMessage =
   | { type: 'TEAM_FRAME_ROLE_READY'; chatId?: string; roleId: string; hostTabId?: number; conversationId: string; conversationUrl?: string }
   | { type: 'TEAM_ROLE_CONVERSATION_UPDATED'; chatId: string; roleId: string; conversationId?: string; conversationUrl?: string }
-  | { type: 'TEAM_SEND_ACK'; chatId: string; roleId: string; messageId: string }
+  | { type: 'TEAM_SEND_ACK'; chatId: string; roleId: string; messageId: string; replyAttemptId?: string }
   | { type: 'TEAM_ROLE_ERROR'; chatId: string; roleId: string; messageId?: string; reason: string; replyAttemptId?: string }
   | { type: 'TEAM_ROLE_STATUS'; status: RuntimeRoleStatus; chatId?: string; roleId?: string; error?: string }
   | {
