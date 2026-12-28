@@ -37,6 +37,8 @@
                 <button id="language-zh" class="settings-segment-option" type="button" aria-pressed="false">繁體中文</button>
               </div>
             </div>
+            <button id="backup-open" class="btn settings-toggle" type="button" aria-haspopup="dialog">備份與還原</button>
+            <button id="diagnostics-open" class="btn settings-toggle" type="button" aria-haspopup="dialog">本機診斷</button>
             <button id="agent-control-toggle" class="btn settings-toggle" type="button" aria-pressed="false">本機智能體控制：關閉</button>
             <p id="agent-control-status" class="tiny settings-hint" data-control-state="disabled">連接埠 19305，僅允許本機連線。</p>
           </div>
@@ -328,6 +330,43 @@
       </section>
     </div>
 
+    <dialog id="team-diagnostics" aria-labelledby="diagnostics-title">
+      <header><h2 id="diagnostics-title">本機診斷</h2><button id="diagnostics-close" class="icon-btn" type="button" aria-label="關閉">×</button></header>
+      <div class="diagnostics-views">
+        <button type="button" class="btn" id="diagnostics-faults" aria-pressed="true">備忘錄異常</button>
+        <button type="button" class="btn" id="diagnostics-recent" aria-pressed="false">近期事件</button>
+      </div>
+      <p id="diagnostics-hint"></p>
+      <ol id="diagnostics-events" aria-live="polite"></ol>
+      <footer><button id="diagnostics-clear" type="button" class="btn btn-ghost">清除診斷記錄</button><button id="diagnostics-refresh" type="button" class="btn btn-primary">重新整理</button></footer>
+    </dialog>
+    <dialog id="backup-dialog" aria-labelledby="backup-title">
+      <header><h2 id="backup-title">備份與還原</h2><button id="backup-close" type="button" class="icon-btn" aria-label="關閉">×</button></header>
+      <div role="tablist" aria-label="備份操作">
+        <button type="button" role="tab" id="backup-tab-export" aria-controls="backup-panel-export" aria-selected="true">匯出備份</button>
+        <button type="button" role="tab" id="backup-tab-import" aria-controls="backup-panel-import" aria-selected="false" tabindex="-1">導入備份</button>
+      </div>
+      <section id="backup-panel-export" role="tabpanel" aria-labelledby="backup-tab-export">
+        <p>將所有群聊、圖片、設定、智能體備忘錄及已儲存的 API 金鑰，打包成一份加密 JSON 檔。</p>
+        <label>設定備份密碼<input id="backup-password" type="password" autocomplete="new-password" placeholder="至少 10 個字元"></label>
+        <label>再次輸入密碼<input id="backup-repeat" type="password" autocomplete="new-password" placeholder="請與上方密碼保持一致"></label>
+        <p>還原時需要這組密碼。密碼遺失後無法找回。</p>
+        <button id="backup-export" type="button" class="btn btn-primary">下載加密備份</button>
+      </section>
+      <section id="backup-panel-import" role="tabpanel" aria-labelledby="backup-tab-import" hidden>
+        <p>選擇可信的加密 JSON 檔。預覽不會更動現有資料，確認還原後會取代全部群聊與設定。</p>
+        <label>備份檔案<span class="backup-picker"><input id="backup-file" type="file" accept=".json,application/json" aria-label="選擇備份檔案"><span>選擇檔案</span><b id="backup-filename">尚未選擇檔案</b></span></label>
+        <label>輸入備份密碼<input id="backup-key" type="password" autocomplete="off" placeholder="匯出這份檔案時設定的密碼"></label>
+        <button id="backup-preview" type="button" class="btn btn-primary">預覽備份</button>
+      </section>
+      <output id="backup-status" aria-live="polite"></output>
+      <button id="backup-apply" type="button" class="btn btn-primary" hidden>取代目前資料並還原</button>
+      <details id="backup-undo" hidden>
+        <summary>想回到上次還原前的狀態？</summary>
+        <p>下載最近一次還原前的副本，再用上次還原時輸入的密碼導入。</p>
+        <button id="backup-recovery" type="button" class="btn btn-ghost">下載還原前副本</button>
+      </details>
+    </dialog>
     <div id="iframe-host" class="iframe-host" aria-hidden="true"></div>
     <div id="error" class="toast" hidden></div>
     <script type="module" src="team.js"></script>
