@@ -4,7 +4,7 @@ re = Me({
     log: y,
     sendRuntimeMessage: (e)=>K(e)
 });
-H = He({
+H = createReplyObserver({
     siteAdapter: x,
     roleSession: w,
     log: y,
@@ -94,7 +94,7 @@ function handleResyncReplyMessage(e, t) {
         roleId: e.roleId,
         messageId: e.messageId,
         currentContentLength: e.currentContent?.length ?? 0
-    }), Be(x, e.currentContent, y).then((n)=>{
+    }), readReplyForResync(x, e.currentContent, y).then((n)=>{
         y.warn("message:resync-reply:read", {
             chatId: e.chatId,
             roleId: e.roleId,
@@ -175,12 +175,12 @@ function handleSendPromptMessage(e, t) {
         assignedRole: w.getAssignedRole(),
         assignedChatId: w.getAssignedChatId(),
         diagnostics: oe()
-    }), i && w.getActivePrompt()?.messageId === e.messageId) {
+    }), i && w.getActivePrompt()?.messageId === e.messageId && w.getActiveReplyAttemptId() === e.replyAttemptId) {
         y.warn("retry:prompt-already-delivered", {
             messageId: e.messageId,
             chatId: n,
             roleId: r
-        }), H?.startReplyPolling(e.messageId, e.replyAttemptId), t({
+        }), t({
             ok: !0,
             messageId: e.messageId,
             skipped: !0
@@ -202,6 +202,7 @@ function handleSendPromptMessage(e, t) {
         ensure();
         re?.reportConversationUpdate(), n && r && K({
             type: "TEAM_SEND_ACK",
+            replyAttemptId: e.replyAttemptId,
             chatId: n,
             roleId: r,
             messageId: e.messageId
