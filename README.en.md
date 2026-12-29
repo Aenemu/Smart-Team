@@ -13,7 +13,7 @@
 | [Smart-Team-Firefox-1.5.18.xpi](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-Firefox-1.5.18.xpi) | **Firefox.** Open `about:addons`, click the gear icon, choose **Install Add-on From File**, then select the downloaded XPI. |
 | [Smart-Team-Firefox-1.5.18.zip](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-Firefox-1.5.18.zip) | **Firefox temporary installation.** Extract the ZIP, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `manifest.json`. Reload this unsigned build after each browser restart. |
 | [Smart-Team-Chrome-1.5.18.zip](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-Chrome-1.5.18.zip) | **Chrome.** Extract the ZIP, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the extracted folder. |
-| [Smart-Team-1.5.exe](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-1.5.exe) | **Optional Windows x64 helper.** This unsigned Rust executable provides local CLI access, waits for task results and manages local copies of reports. It runs without Node.js. |
+| [Smart-Team-1.5.exe](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-1.5.exe) | **Optional Windows x64 helper.** This unsigned Rust executable provides local CLI access, waits for task results and manages local copies of reports.|
 
 Before updating, download an encrypted backup from **Settings → Backup and Restore** and save important reports separately. Keep the same browser profile and extension ID. Avoid uninstalling the existing extension first.
 
