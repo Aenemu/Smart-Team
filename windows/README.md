@@ -1,6 +1,6 @@
 # Smart Team 1.5.14 · Windows 本機控制
 
-瀏覽器擴充套件可獨立群聊。若要讓本機智能體查詢群聊或發布任務，在 Windows 11 x64 上使用 Smart-Team-1.5.14.exe。系統匣、命令列、HTTP 和 WebSocket 服務均由 Rust 實作。執行時無須 Node.js、.NET 或外部腳本。
+瀏覽器擴充套件可獨立群聊。若要讓本機智能體查詢群聊或發布任務，在 Windows 11 x64 上使用 Smart-Team-1.5.exe。系統匣、命令列、HTTP 和 WebSocket 服務均由 Rust 實作。執行時無須 Node.js、.NET 或外部腳本。
 
 ## 使用
 
@@ -16,7 +16,7 @@
 從 EXE 所在資料夾執行。透過管線接收 JSON 可以讓 PowerShell 等待圖形應用程式完成。
 
 ~~~powershell
-$exe = '.\Smart-Team-1.5.14.exe'
+$exe = '.\Smart-Team-1.5.exe'
 & $exe help | Out-String
 & $exe daemon status | ConvertFrom-Json
 & $exe doctor | ConvertFrom-Json
@@ -71,7 +71,7 @@ node check-rust.mjs .\Smart-Team-1.5.14.exe --tray
 - 切換瀏覽器或連線中斷會停止等待。確認連回原群後，用回傳的 resume 或手上最後一次進度執行 task wait，切勿再發 task post。CLI 程序若已退出，無法自行喚醒 Codex。背景存檔仍依原來的時間上限運作。
 
 ~~~powershell
-$exe = '.\Smart-Team-1.5.14.exe'
+$exe = '.\Smart-Team-1.5.exe'
 $first = & $exe task post --chat 群聊ID --publisher-id 發布者ID --content '請分別交一份 Markdown 報告' --until first --forever | ConvertFrom-Json
 $first.data.reports
 if ($first.data.cursor -and !$first.data.complete) {

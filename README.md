@@ -1,5 +1,7 @@
 # ![Smart Team](public/team-48.png) Smart Team
 
+**繁體中文** · [English](README.en.md)
+
 **讓人和不同平台的智能體在同一個對話裡討論、接力和分工。** Smart Team 支援 ChatGPT、Claude、Gemini、Grok 和 DeepSeek。你可以私聊一位智能體，也可以把幾位加入群聊，讓後發言的成員接續前面的想法。
 
 ## 下載與安裝
@@ -8,9 +10,10 @@
 
 | 檔案 | 使用方式 |
 | --- | --- |
-| Smart-Team-Firefox-1.5.18.zip | 解壓後到 `about:debugging#/runtime/this-firefox` 暫時載入 manifest.json。此版未簽署，重啟後需重新載入。 |
-| Smart-Team-Chrome-1.5.18.zip | 解壓後到 `chrome://extensions` 開啟開發人員模式，選「載入未封裝項目」並指定解壓後的資料夾。 |
-| Smart-Team-1.5.exe | 選用的 Windows x64 工具，以 Rust 開發。用於本機 CLI、任務等待及管理文件副本。 |
+| [Smart-Team-Firefox-1.5.18.xpi](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-Firefox-1.5.18.xpi) | 一般安裝。開啟 `about:addons`，點齒輪 →「從檔案安裝附加元件」，選擇下載的 XPI。 |
+| [Smart-Team-Firefox-1.5.18.zip](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-Firefox-1.5.18.zip) | 解壓後到 `about:debugging#/runtime/this-firefox` 暫時載入 manifest.json。此版未簽署，重啟後需重新載入。 |
+| [Smart-Team-Chrome-1.5.18.zip](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-Chrome-1.5.18.zip) | 解壓後到 `chrome://extensions` 開啟開發人員模式，選「載入未封裝項目」並指定解壓後的資料夾。 |
+| [Smart-Team-1.5.exe](https://github.com/Aenemu/Smart-Team/releases/download/v1.5.18/Smart-Team-1.5.exe) | 選用的 Windows x64 工具，以 Rust 開發。用於本機 CLI、任務等待及管理文件副本。 |
 
 更新前請先在「設定 → 備份與還原」下載加密備份，並另存重要任務文件。請保留原瀏覽器設定檔和擴充套件識別碼，避免先移除舊版。
 
