@@ -6,7 +6,7 @@
 
 ## Download and install
 
-[Latest release](https://github.com/Aenemu/Smart-Team/releases/latest) · Browser extension **1.5.18** · Windows helper **1.5** (build 1.5.14)
+[Latest release](https://github.com/Aenemu/Smart-Team/releases/latest) · Browser extension **1.5.18** · Windows helper **1.5**
 
 | Download | How to use it |
 | --- | --- |
