@@ -10,11 +10,12 @@ function Y0(e) {
         }), e.registerPeopleLibraryEvents(), e.registerExternalModelsEvents(), e.togglePeopleDrawerEl.addEventListener("click", ()=>{
             e.state.peopleDrawerOpen = !e.state.peopleDrawerOpen, e.render();
         }), D("#close-people-drawer").addEventListener("click", ()=>{
-            e.state.peopleDrawerOpen = !1, e.render();
+            e.state.peopleDrawerOpen = !1, e.render(); e.togglePeopleDrawerEl.focus();
         }), document.addEventListener("click", (U)=>{
             const O = U.target;
             !e.settingsMenuEl.hidden && !e.settingsMenuEl.contains(U.target) && U.target !== e.settingsButtonEl && (e.settingsMenuEl.hidden = !0, e.settingsButtonEl.setAttribute("aria-expanded", "false")), e.state.peopleDrawerOpen && O && !e.rolePanelEl.contains(O) && !e.togglePeopleDrawerEl.contains(O) && (e.state.peopleDrawerOpen = !1, e.render()), e.state.chatMenuChatId && !(O != null && O.closest(".chat-action-menu, .chat-menu-btn")) && (e.state.chatMenuChatId = void 0, e.renderChatList());
         }), document.addEventListener("keydown", (U)=>{
+            if(U.key==="Escape" && e.state.peopleDrawerOpen && !document.querySelector("dialog[open],.modal-backdrop:not([hidden])")){e.state.peopleDrawerOpen=false;e.render();e.togglePeopleDrawerEl.focus()}
             U.key === "Escape" && (e.settingsMenuEl.hidden = !0, e.settingsButtonEl.setAttribute("aria-expanded", "false"), e.closePeopleModals(), e.closeExternalModels(), e.state.chatMenuChatId = void 0, e.state.roleActionMenuRoleId = void 0, e.renderChatList(), e.renderRolePanel());
         }), D("#cancel-create-chat").addEventListener("click", ()=>{
             k(!1);
@@ -42,11 +43,7 @@ function Y0(e) {
                     chatId: U.id,
                     roleId: H.id
                 }))).catch((H)=>e.showError(H instanceof Error ? H.message : String(H)));
-        }), e.registerComposerEvents(), D("#open-gemini-login").addEventListener("click", ()=>{
-            extensionApi.tabs.create({
-                url: getDefaultChatSiteUrl(e.getSelectedLoginSite())
-            }).catch((U)=>e.showError(U instanceof Error ? U.message : String(U)));
-        });
+        }), e.registerComposerEvents();
     }
     function d() {
         return normalizeLanguage(e.getLanguage());

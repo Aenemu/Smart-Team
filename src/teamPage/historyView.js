@@ -1,7 +1,30 @@
 // Hold just one historical page, separate from the live tail and the composer.
 function createHistoryView(deps) {
     let page, activeId, token = 0;
-    function reset() { page = undefined; token++; }
+    const list = deps.messagesEl;
+    let lastTop = list.scrollTop, timer, hint, visible = false;
+    function showHint(show) {
+        visible = show;
+        if (hint) hint.className = "history-nav history-hint" + (show ? " is-visible" : "");
+    }
+    function reveal() {
+        if (!hint || page) return;
+        showHint(true);
+        clearTimeout(timer);
+        timer = setTimeout(()=>showHint(false), 1600);
+    }
+    list.addEventListener("scroll", ()=>{
+        const top = Math.max(0,list.scrollTop);
+        // Two visible pages above the latest messages, or the top of a shorter list.
+        const trigger = Math.max(0, list.scrollHeight - 3 * list.clientHeight);
+        if (top < lastTop && top <= trigger) reveal();
+        else if (top > lastTop) showHint(false);
+        lastTop = top;
+    }, {passive:true});
+    list.addEventListener("wheel", event=>{
+        if (event.deltaY < 0 && list.scrollTop <= 0) reveal();
+    }, {passive:true});
+    function reset() { page = undefined; token++; hint = undefined; visible = false; lastTop = list.scrollTop; }
     function select(chat,latest) {
         if (chat?.id !== activeId || !latest.length) {
             reset();
@@ -28,6 +51,7 @@ function createHistoryView(deps) {
     }
     function controls(plan,chat,latest) {
         const count = deps.getStore().historyCounts?.[chat.id] ?? latest.length;
+        hint = undefined;
         if (!page && count <= latest.length) return;
         const english = deps.getStore().settings.language === "en";
         const bar = document.createElement("nav");
@@ -47,6 +71,7 @@ function createHistoryView(deps) {
             button("newer",english?"Newer messages":"較新的訊息");
             button("latest",english?"Latest":"回到最新");
         }
+        if (!page) { hint = bar; showHint(visible); }
         plan.rows.push(bar);
     }
     return {select,controls,find:id=>page?.messages.find(m=>m.id===id),reset};

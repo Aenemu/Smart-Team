@@ -8,6 +8,8 @@ import { getVisibleThinkingRoles, shouldAutoReconnectRole, shouldConfirmMentionW
 import { runCommandWithReconnect } from './sendWithReconnect'
 import type * as MentionParser from '../group/mentionParser'
 declare const { defaultMentionTargetForMessage, parseGroupMentions, roleMentionLabel, roleMentionLabelOptionsFromSettings, roleModelLabel }: typeof MentionParser
+declare function stFace(el:HTMLElement,id:string):void
+declare function stRecoverDraft(id:string,raw:string):void
 declare function localizedAttributes(element: HTMLElement): Map<string, string>
 
 export interface ComposerViewDependencies {
@@ -64,7 +66,7 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
     const reconnecting = targets.filter(role => deps.state.reconnectingRoleKeys.has(teamRoleKey(role.chatId, role.id)))
     const thinking = getVisibleThinkingRoles(roles)
 
-    const hint = deps.getStore().settings.language === 'en'
+    const hint = (chat as any)?.directKey ? (deps.getStore().settings.language==='en'?'Write a message…':'輸入訊息，我在聽。') : deps.getStore().settings.language === 'en'
       ? 'Message everyone or @mention specific agents.'
       : '直接傳送給全體，或用 @ 指定智能體。'
     localizedAttributes(deps.messageInputEl).set('placeholder', hint)
@@ -108,7 +110,11 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
       deps.sendButtonEl.disabled = false
     }
 
-    if (chat?.otWave) deps.sendButtonEl.disabled = true
+    if (chat && raw && parsed.ok && targets.length && (chat.otWave || thinking.length)) {
+      deps.sendButtonEl.disabled = false
+      deps.targetPreviewEl.textContent = '插話並開啟新一輪 · ' + targets.map(roleDisplayName).join('、')
+    }
+    deps.targetPreviewEl.classList.toggle('st-target', !!raw && !(chat as any)?.directKey && /[@＠]/.test(raw))
     deps.busyPreviewEl.textContent = thinking.length > 0 ? `正在回覆：${thinking.map(roleDisplayName).join('、')}` : ''
   }
 
@@ -164,6 +170,7 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
         const role = mentionOption.role
         avatar.className = `mention-avatar ${deps.roleToneClass(role.name)}`
         avatar.textContent = deps.roleAvatarLabel(role.name)
+        stFace(avatar,role.id)
         name.textContent = role.name
         site.className = `mention-site-badge ${role.modelSource === 'external' ? 'site-pill-external' : `site-pill-${role.chatSite ?? 'gemini'}`}`
         site.textContent = roleModelLabel(role, mentionLabelOptions())
@@ -230,19 +237,13 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
       return
     }
 
-    const waitingRoles = targetResult.roles.filter(role => role.status === 'thinking' && !shouldAutoReconnectRole(role))
-    const readyRoles = targetResult.roles.filter(role => role.status === 'ready')
-    if (waitingRoles.length > 0 && readyRoles.length === 0) {
-      deps.showError(`請等待人員回覆完成：${waitingRoles.map(roleDisplayName).join('、')}`)
-      return
-    }
-
     const reference = deps.state.selectedReference
     clearComposerAfterSend(raw, reference)
     try {
-      await runCommandWithReconnect(deps, { chat, roles: targetResult.roles, type: 'GROUP_MESSAGE_SEND', payload: { chatId: chat.id, raw, reference, requestId: globalThis.crypto?.randomUUID?.() } })
+      await runCommandWithReconnect(deps, { chat, roles: targetResult.roles, type: 'GROUP_MESSAGE_SEND', payload: { chatId: chat.id, raw, reference, interrupt: true, requestId: globalThis.crypto?.randomUUID?.() } })
     } catch (error) {
-      restoreComposerDraft(raw, reference)
+      if (deps.getCurrentChat()?.id === chat.id) restoreComposerDraft(raw, reference)
+      else stRecoverDraft(chat.id,raw)
       throw error
     }
   }
@@ -279,12 +280,13 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
   }
 
   function shouldShowMentionPanel(value: string): boolean {
+    if ((deps.getCurrentChat() as any)?.directKey) return false
     const cursor = deps.messageInputEl.selectionStart ?? value.length
     const beforeCursor = value.slice(0, cursor)
-    const atIndex = beforeCursor.lastIndexOf('@')
+    const atIndex = Math.max(beforeCursor.lastIndexOf('@'),beforeCursor.lastIndexOf('＠'))
     if (atIndex < 0) return false
     const mentionText = beforeCursor.slice(atIndex + 1)
-    return !/\s/.test(mentionText)
+    return !/[\s，。！？、,.!?;；:：]/.test(mentionText) && !(mentionText && [...deps.getCurrentRoles().map(r=>r.name),'所有人','all'].some(n=>mentionText.toLowerCase().startsWith(n.toLowerCase())))
   }
 
   function insertMention(role: GroupRole): void {
@@ -299,7 +301,7 @@ export function createComposerView(deps: ComposerViewDependencies): ComposerView
     const value = deps.messageInputEl.value
     const cursor = deps.messageInputEl.selectionStart ?? value.length
     const beforeCursor = value.slice(0, cursor)
-    const atIndex = beforeCursor.lastIndexOf('@')
+    const atIndex = Math.max(beforeCursor.lastIndexOf('@'),beforeCursor.lastIndexOf('＠'))
     const rawPrefix = atIndex >= 0 ? value.slice(0, atIndex) : value.slice(0, cursor)
     const prefix = rawPrefix && !/\s$/.test(rawPrefix) ? `${rawPrefix} ` : rawPrefix
     const suffix = value.slice(cursor)

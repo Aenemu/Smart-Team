@@ -11,7 +11,16 @@ const script=readFileSync('dist/'+target+'/assets/store.js')
 const profile=mkdtempSync(join(tmpdir(),'smart-team-indexed-'))
 let finish
 const result=new Promise(resolve=>{finish=resolve})
+async function testFiles(){
+ const {stFileIO,stDownloadReport}=await import('/files.js')
+ const m={chatId:'room',id:'reply',roleId:'a',roleName:'測試',sourceMessageId:'task',stFile:{id:crypto.randomUUID()}}
+ await stFileIO(m,'測試秘密')
+ if(await stFileIO(m)!=='測試秘密'||await stFileIO({...m,chatId:'other'})!==undefined)throw Error('file scope')
+ let link;HTMLAnchorElement.prototype.click=function(){link=this};await stDownloadReport(m)
+ if(!link.download.endsWith('.txt')||await (await fetch(link.href)).text()!=='測試秘密')throw Error('invalid local TXT')
+}
 const server=createServer((req,res)=>{
+ if(req.url==='/files.js')return res.writeHead(200,{'Content-Type':'text/javascript'}).end(readFileSync('src/group/reportFiles.js','utf8')+'\nexport {stFileIO,stFileName,stDownloadReport}')
  if(req.url.startsWith('/store.js'))return res.writeHead(200,{'Content-Type':'text/javascript'}).end(script)
  if(req.url==='/result'){
   let text=''
@@ -19,7 +28,7 @@ const server=createServer((req,res)=>{
   req.on('end',()=>{res.end('ok');finish(text)})
   return
  }
- res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'}).end('<script type="module">('+test.toString()+')().then(()=> "PASS",e=>String(e)+" "+e.stack).then(body=>fetch("/result",{method:"POST",body}))</script>')
+ res.writeHead(200,{'Content-Type':'text/html;charset=utf-8'}).end('<script type="module">('+test.toString()+')().then('+testFiles.toString()+').then(()=> "PASS",e=>String(e)+" "+e.stack).then(body=>fetch("/result",{method:"POST",body}))</script>')
 })
 await new Promise(r=>server.listen(0,'127.0.0.1',r))
 const url='http://127.0.0.1:'+server.address().port+'/'

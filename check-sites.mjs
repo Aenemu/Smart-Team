@@ -23,6 +23,7 @@ const run=new vm.Script(src.slice(0,pos)+'return {site:x,session:w,tracker:H,rea
  console.log('PASS Claude status only, four paragraphs, same wording in answer, timestamps and silence')
 }
 for(const [hostname,userCSS,bodyCSS] of [
+ ['chat.deepseek.com','[data-message-author-role="user"]','[data-virtual-list-item-key] .ds-message .ds-markdown:not(.ds-think-content .ds-markdown)'],
  ['chatgpt.com','[data-user-message-bubble]','[data-chatgpt-assistant-response][data-final-response] [data-response-body]'],
  ['gemini.google.com','[data-testid="user-prompt-content"]','section[data-test-id="model-response"][data-turn-status="settled"] [data-model-response-turn-id]']
 ]){
@@ -33,7 +34,7 @@ for(const [hostname,userCSS,bodyCSS] of [
   const expected=quiet?turn.marker:'測試成功'
   const element=(text,selector)=>({
     nodeType:1,tagName:'DIV',textContent:text,isConnected:true,childNodes:[{nodeType:3,textContent:text}],
-    contains(el){return this===el},getAttribute(){return null},closest(){return null},
+    contains(el){return this===el},getAttribute(){return null},closest(css){return css==='[data-virtual-list-item-key]'?this:null},
     matches(css){return css.split(',').map(s=>s.trim()).includes(selector)},
     querySelectorAll(){return []},compareDocumentPosition(){return 4},cloneNode(){return this}
   })

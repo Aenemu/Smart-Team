@@ -20,6 +20,7 @@ function otSettingsButton(room,hideMenu){
     }
     document.getElementById('ot-auto').checked=chat.autoChat!==false
     document.getElementById('ot-limit').value=chat.autoLimit||5
+    document.getElementById('ot-poll').checked=chat.pollOrder!==false
     pub.value=chat.publisherId||''
     document.getElementById('ot-order').value=chat.randomReplies?'random':'together'
     document.getElementById('ot-extra').checked=!!chat.supplementReplies
@@ -40,6 +41,7 @@ document.getElementById('ot-settings-form').addEventListener('submit',async even
     await ve('OT_SET_ORDER',{chatId,random:document.getElementById('ot-order').value==='random',
       auto:document.getElementById('ot-auto').checked,limit:Number(document.getElementById('ot-limit').value)||5,
       publisherId:document.getElementById('ot-publisher').value,
+      poll:document.getElementById('ot-poll').checked,
       supplement:document.getElementById('ot-extra').checked})
     if(dialog.dataset.roomId===chatId)dialog.close()
   }catch(err){
@@ -56,11 +58,12 @@ function otShowOrder(){
   document.getElementById('ot-cancel-order').hidden=!wave
   status.hidden=!wave
   if(!wave){status.textContent='';return}
-  const line=wave.groups.map(({number,ids,deferred},i)=>{
+  const line=wave.groups.map(({number,ids,deferred,offer,poll,early,priority},i)=>{
     const names=ids.map(id=>ae.rolesById[id]?.name).filter(Boolean).join('、')
-    return (i===wave.index?'▶ ':'')+(deferred?'延後 ':number?number+' ':'')+names
-  }).join(' → ')
-  status.textContent=(wave.auto?'第 '+wave.round+'/'+wave.limit+' 輪 · ':wave.second?'補充 · ':'')+line
+    if(!names)return ''
+    return (i===wave.index?'▶ ':'')+(offer?'確認意願 ':poll?'輪前排序 ':early?(priority===2?'搶先 +2 ':'搶先 +1 '):deferred?(priority===-2?'延後 −2 ':priority===-1?'延後 −1 ':'延後 '):number?number+' ':'')+names
+  }).filter(Boolean).join(' → ')
+  status.textContent='第 '+wave.round+'/'+(wave.loop?wave.limit:1)+' 輪 · '+line
   status.title=line
 }
 document.getElementById('ot-cancel-order').addEventListener('click',async()=>{

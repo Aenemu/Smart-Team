@@ -47,7 +47,6 @@ async function Bm(e) {
 let pr = ()=>{}, gr = (e)=>{};
 const floatingWindow = createFloatingWindowControls({
     appShellEl: domRefs.appShellEl,
-    closeWindowEl: domRefs.closeWindowEl,
     toggleWindowSizeEl: domRefs.toggleWindowSizeEl,
     toggleFullscreenEl: domRefs.toggleFullscreenEl,
     windowLauncherEl: domRefs.windowLauncherEl,
@@ -235,10 +234,6 @@ const memberPicker = createMemberPicker({
     getLanguage: ()=>ae.settings.language,
     getCurrentChat: Le,
     getCurrentRoles: Ye,
-    getSelectedLoginSite: ()=>{
-        var e;
-        return ((e = ae.rolesById[ne.selectedRoleId ?? ""]) == null ? void 0 : e.chatSite) ?? ae.settings.defaultChatSite;
-    },
     render: Sn,
     renderChatList: jo,
     renderRolePanel: br,
@@ -338,7 +333,7 @@ function Eh() {
     });
 }
 function Yo() {
-    jo(), qm(), mh(), pr(), br();
+    stDraftSwitch(); jo(), qm(), mh(), pr(), br(); stStudioRender();
 }
 function xh() {
     chrome.runtime.onMessage.addListener((e, t, n)=>{

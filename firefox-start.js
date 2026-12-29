@@ -2,7 +2,7 @@
 export function createFrameRules(url, templates) {
   const page = new URL(url)
   if (page.protocol !== 'moz-extension:' || !page.hostname) throw Error('無法確認 Firefox 擴充功能網址')
-  const allowed = ['chatgpt.com','claude.ai','gemini.google.com','grok.com']
+  const allowed = ['chatgpt.com','claude.ai','gemini.google.com','grok.com','chat.deepseek.com']
   return templates.map(rule => {
     const filter = rule.condition.urlFilter
     if (!allowed.some(host => filter === '|https://' + host + '/')) throw Error('嵌入規則網站不符')
@@ -32,8 +32,8 @@ export async function startFirefox(api, templates) {
     action.disabled=true
     try {
       if (!await api.permissions.contains({origins})) {
-        status.textContent='要連接 ChatGPT、Claude、Gemini 和 Grok，請先允許這四個網站的存取權。'
-        action.textContent='授予四站權限'
+        status.textContent='要連接 ChatGPT、Claude、Gemini、Grok 和 DeepSeek，請先允許這五個網站的存取權。'
+        action.textContent='授予五站權限'
         action.onclick=async()=>{
           try {
             if (await api.permissions.request({origins})) await start()

@@ -56,7 +56,7 @@ ${l}` : void 0,
     ]);
 }
 function externalContextMessages(store, chat, role, userMessage) {
-    const o = chat.messageIds.map((a)=>store.messagesById[a]).filter((a)=>!!a).filter((a)=>a.seq <= userMessage.seq || chat.otWave?.messageId === userMessage.id && a.sourceMessageId === userMessage.id && a.status === "received" && a.type === "assistant").sort((a, s)=>a.seq - s.seq || a.createdAt - s.createdAt);
+    const o = chat.messageIds.map((a)=>store.messagesById[a]).filter((a)=>a&&(a.id===userMessage.id||(!a.stTask&&!a.stFile))).filter((a)=>a.seq <= userMessage.seq || chat.otWave?.messageId === userMessage.id && a.sourceMessageId === userMessage.id && a.status === "received" && a.type === "assistant").sort((a, s)=>a.seq - s.seq || a.createdAt - s.createdAt);
     return chat.mode === "collaborative" ? o : o.filter((a)=>{
         var s;
         return a.id === userMessage.id || a.roleId === role.id || !!((s = a.targetRoleIds) != null && s.includes(role.id));

@@ -76,6 +76,7 @@ export function createDeepSeekAdapter(options: DeepSeekAdapterOptions = {}): Cha
     findResponseContainer,
     isGenerating: isDeepSeekGenerating,
     stopGenerating: stopDeepSeekGenerating,
+    findSendButton: findDeepSeekSendButton,
     fillAndSend,
     collectPromptDiagnostics,
   }

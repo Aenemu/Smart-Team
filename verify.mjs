@@ -11,7 +11,13 @@ function run(...args){
  console.log(output.split(/\r?\n/).filter(l=>l.startsWith('PASS')).join('\n'))
 }
 run('check-backup-ui.mjs')
+run('check-unread.mjs')
+run('check-1514.mjs')
+run('check-report-dialog.mjs')
 for(const variant of ['Chrome','Firefox']){
+ run('check-report.mjs',variant)
+ run('check-identity.mjs',variant)
+ run('check-studio.mjs',variant)
  const dir='dist/'+variant+'/'
  const ff=variant==='Firefox'
  const manifest=JSON.parse(read(dir+'manifest.json'))
@@ -20,7 +26,7 @@ for(const variant of ['Chrome','Firefox']){
  assert(!read(dir+'team.js').includes('message-site-jump-btn'))
  assert(read(dir+'team.js').includes('G("跳轉到原始視窗", "jump"'))
  console.log('PASS header jump removed, message toolbar jump retained')
- assert.deepEqual(manifest.host_permissions,['https://chatgpt.com/*','https://claude.ai/*','https://gemini.google.com/*','https://grok.com/*'])
+ assert.deepEqual(manifest.host_permissions,['https://chatgpt.com/*','https://claude.ai/*','https://gemini.google.com/*','https://grok.com/*','https://chat.deepseek.com/*'])
  assert.deepEqual(manifest.content_scripts[0].matches,manifest.host_permissions)
  assert.deepEqual(manifest.background,ff?{scripts:['background.js'],type:'module'}:{service_worker:'background.js',type:'module'})
  assert.equal('key' in manifest,!ff)
@@ -30,11 +36,11 @@ for(const variant of ['Chrome','Firefox']){
   assert(renderer.length>100)
   assert(!ui.includes('Ie(m.chatId,'))
   const element=()=>({dataset:{},children:[],append(...items){this.children.push(...items)}})
-  const draw=vm.runInNewContext('('+renderer+')',{document:{createElement:element},e:{roleToneClass:()=>'',roleAvatarLabel:()=>''},Fe(){},de:element,G:(label,kind)=>kind})
+  const draw=vm.runInNewContext('('+renderer+')',{document:{createElement:element},e:{getCurrentChat:()=>({}),roleToneClass:()=>'',roleAvatarLabel:()=>''},Fe(){},stFace(){},de:()=>({...element(),textContent:"Claude"}),G:(label,kind)=>kind})
   for(const status of ['thinking','stopped']){
     const row=draw({id:'member',name:'Claude',status})
     const [header,bubble]=row.children[0].children[1].children
-    assert.equal(header.children.length,2)
+    assert.equal(header.children.length,1)
     assert.equal(header.children[0].textContent,'Claude')
     assert.equal(bubble.children[1].children[0],status==='thinking'?'stop':'retry')
   }
@@ -187,7 +193,7 @@ for(const variant of ['Chrome','Firefox']){
  assert(html.match(/<aside class="panel role-panel">([\s\S]*?)<\/aside>/)[1].includes('id="open-external-models"'))
  assert.equal(html.match(/id="open-external-models"/g).length,1)
  assert(html.includes('id="open-orchestration-template"')&&ui.includes('GROUP_MESSAGE_HIGHLIGHT_CREATE'))
- assert(manifest.content_security_policy.extension_pages.includes('https://grok.com;'))
+ assert(manifest.content_security_policy.extension_pages.includes('https://grok.com https://chat.deepseek.com;'))
  if(!ff){
    const rules=JSON.parse(read(dir+'openteam-frame-rules.json'))
    assert.deepEqual(rules.map(r=>r.condition.urlFilter.slice(1)+'*').sort(),manifest.host_permissions.slice().sort())
@@ -196,7 +202,7 @@ for(const variant of ['Chrome','Firefox']){
      assert.deepEqual(condition.initiatorDomains,['cnccbifloajlkjglmiojkpimjciamlpe'])
    }
  }
- console.log('PASS unified sidebar, member model manager, four websites, notes and group templates removed')
+ console.log('PASS unified sidebar, member model manager, five websites, notes and group templates removed')
  for(const [,id] of ui.matchAll(/\bD\("#([^"]+)"\)/g)) assert.ok(html.includes('id="'+id+'"'),'missing '+id)
  for (const file of fs.readdirSync(dir,{recursive:true}).filter(f=>f.endsWith('.js'))){
     execFileSync(process.execPath,['--check',dir+file])
@@ -227,7 +233,7 @@ for(const variant of ['Chrome','Firefox']){
    for(const uuid of ['60942edd-358b-4e05-9901-d20bf624177b','aa760343-cb81-4e89-b572-82714f9517b4']){
      api.runtime={getURL:p=>'moz-extension://'+uuid+'/'+p}
      await installRules(api,templates)
-     assert.equal(rules.length,4)
+     assert.equal(rules.length,5)
      for(const rule of rules){
        assert.deepEqual(rule.condition.initiatorDomains,[uuid])
        assert.deepEqual(rule.condition.resourceTypes,['sub_frame'])
@@ -262,7 +268,7 @@ for(const variant of ['Chrome','Firefox']){
  settings.otShowOrder()
  assert.equal(controls['ot-order-row'].hidden,true)
  await controls['ot-settings-form'].submit({preventDefault(){}})
- assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['OT_SET_ORDER',{chatId:'b',random:true,supplement:true,auto:false,limit:5,publisherId:'c'}]])
+ assert.deepEqual(JSON.parse(JSON.stringify(calls)),[['OT_SET_ORDER',{chatId:'b',random:true,poll:true,supplement:true,auto:false,limit:5,publisherId:'c'}]])
  settings.otSettingsButton(rooms.a,()=>{}).click()
  assert.equal(controls['ot-extra'].checked,false)
  assert.equal(controls['ot-auto'].checked,false)

@@ -9,6 +9,9 @@ function createControlActionExecutor(deps) {
                 recoverable: !0
             });
             const n = await executeEnabledCommand(t, r, deps);
+            if(deps.markTaskRead && ['task.read','task.wait','run.createAndPost'].includes(t.action)){
+                await deps.markTaskRead(n.chatId??n.taskMessage?.chatId,n.messageId??n.taskMessage?.id,n.replies??[]);
+            }
             return controlSuccess(t.id, n);
         } catch (r) {
             return controlFailure(t.id, HE(r), r instanceof Error ? r.message : String(r), {
@@ -43,7 +46,7 @@ async function executeEnabledCommand(command, initialStore, deps) {
         case "task.post":
             return postTask(command.payload, initialStore, deps, command.id);
         case "task.read":
-            return readTaskResult(initialStore, oo(command.payload, "chatId"), oo(command.payload, "messageId"));
+            { const {chatId,messageId}=command.payload;return stAttachReports(readTaskResult(initialStore,chatId,messageId),initialStore,chatId,messageId); }
         case "task.wait":
             return waitForTask(command.payload, deps, initialStore);
         case "run.createAndPost":
@@ -95,16 +98,19 @@ async function batchAddRoles(e, t) {
     });
 }
 async function postTask(payload, store, deps, commandId) {
+    const waitRoleId=payload?.waitUntil?stWaitRole(store,payload.chatId,payload.waitUntil):undefined;
     const n = Lt(payload, "缺少任務參數"), o = Ut(n.chatId, "缺少群聊 ID"), a = Ut(n.content, "任務內容不能為空"), s = n.target ?? "all", i = await routeOk(deps, {
         type: "GROUP_MESSAGE_SEND",
         chatId: o,
         raw: buildTaskRaw(store, o, s, a),
+        stTask:true,
         requestId: n.requestId ?? commandId,
         publisherId: n.publisherId ?? store.chatsById[o]?.publisherId,
         reference: n.reference
     });
     return {
         message: i.message,
+        waitRoleId,
         duplicate:!!i.duplicate,
         deliveries: i.deliveries
     };
@@ -112,18 +118,26 @@ async function postTask(payload, store, deps, commandId) {
 async function waitForTask(payload,deps,initial) {
     const chatId=oo(payload,'chatId'),messageId=oo(payload,'messageId');
     const deadline=deps.now()+(readPositiveNumber(payload.timeoutMs)??ME);
-    let view=initial, revision, result;
+    let view=initial, revision, result, snapshot, selection;
     for(;;){
         view??=deps.loadTaskView?await deps.loadTaskView(chatId,messageId,revision):await deps.loadStore();
         if(view.settings?.agentControlEnabled===false)throw Error('本機智能體控制已關閉');
         if(!result||view.revision==null||revision!==view.revision){
             revision=view.revision;
             result=readTaskResult(view,chatId,messageId);
+            snapshot=view;
+            selection=stWaitSelection(payload,view,result,selection?.role);
         }
         view=undefined;
-        if(!result.pendingRoleIds.length&&!result.waveActive)return {...result,timedOut:false};
         const left=deadline-deps.now();
-        if(left<=0)return {...result,timedOut:true};
+        if(selection.ready||left<=0){
+            const timedOut=!selection.ready;
+            const waitState=selection.files?.length?'report':timedOut?'timeout':
+              snapshot.messagesById[messageId].interrupted?'interrupted':selection.files&&!selection.cursor?'no-report':'complete';
+            const data={...result,timedOut,waitState,complete:selection.ended,cursor:selection.cursor,waitRoleId:selection.role};
+            if(selection.files)data.replies=selection.files.map(m=>result.replies.find(r=>r.messageId===m.id)).filter(Boolean);
+            return stAttachReports(data,snapshot,chatId,messageId,selection.files);
+        }
         await deps.waitFor(Math.min(left,Jf));
     }
 }
@@ -157,10 +171,12 @@ async function zE(payload, initialStore, deps) {
         roles: l.map(roleSummary),
         taskMessage: {
             id: d.id,
+            chatId:i.id,
+            stTask:!s.waitForReplies || !!w.timedOut,
             content: d.content,
             status: d.status
         },
-        replies: w.replies,
+        replies: w.replies, reports:w.reports,
         warnings: "timedOut" in w && w.timedOut ? [
             "任務等待超時，返回部分回覆。"
         ] : void 0

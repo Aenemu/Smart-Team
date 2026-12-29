@@ -8,7 +8,7 @@ function moduleText(file) {
   assert(start >= 0, file)
   return source.slice(start,source.indexOf('\n;\n// ',start))
 }
-const modules = ['contextSync','promptBuilder','promptContext','privateNotes','replyControl','promptSession','exchange','rolePromptDelivery']
+const modules = ['contextSync','promptBuilder','promptContext','privateNotes','reports','replyControl','promptSession','exchange','rolePromptDelivery']
 const api = vm.runInNewContext(modules.map(moduleText).join('\n;') +
   ';({buildUnsyncedContext,buildGroupPrompt,stPrompt,stConfirm,stVaults,stOwner,stSaveNote})',
   {normalizeLanguage:lang=>lang,contextCharBudgetForRole:()=>6000})
@@ -39,6 +39,7 @@ const vault={records:{[owner]:{version:1,text:'private-fixture'}}}
 api.stVaults.set(store,vault)
 const frame={tabId:1,frameId:2}
 const prompt=(attempt)=>api.stPrompt(input,attempt,full,context,frame)
+assert.match(prompt('start'),/發言隊列中「\+」.*「→」/)
 assert.match(prompt('start'),/ST_QUIET/)
 assert.match(prompt('start'),/ST_RESULT:ADD:LIMIT/)
 api.stConfirm(role,'start')
@@ -51,7 +52,7 @@ for(const id of ['failed','retry']){
   assert.match(text,/Claude 已閉言/)
   assert.match(text,/updated-fixture/)
   assert.match(text,/selected/)
-  assert.doesNotMatch(text,/ST_QUIET|ST_RESULT|ST_FEEDBACK|visible/)
+  assert.doesNotMatch(text,/發言隊列中|ST_QUIET|ST_RESULT|ST_FEEDBACK|visible/)
   assert(!JSON.stringify(role).includes('fixture'))
 }
 api.stConfirm(role,'failed')
@@ -104,7 +105,7 @@ assert.equal(faults.length,1)
 assert.doesNotMatch(JSON.stringify({requests,faults}),/fixture-private/)
 console.log('PASS mocked external acknowledgement, one request per receipt and sanitized faults')
 
-role.stSession.key=role.stSession.key.replace('[134,','[133,')
+role.stSession.key=role.stSession.key.replace('[155,','[140,')
 input.userMessage={id:'upgrade',seq:14,type:'user',content:'upgrade'}
 assert.match(prompt('upgrade'),/ST_RESULT:ADD:LIMIT/)
 api.stConfirm(role,'upgrade')
@@ -134,7 +135,7 @@ console.log('PASS lookup suffix excludes examples, quotes, code, mixed controls 
    mutateStore:async fn=>({result:fn(state)}),
    logTeamEvent:(_,code)=>recorded.push(code),isControlRecord:x=>x&&typeof x==='object'
  }
- const logic=vm.runInNewContext(['messageHandlers','pullBackground','controlHandlers'].map(moduleText).join('\n;')+
+ const logic=vm.runInNewContext(['messageHandlers','pullBackground','reports','controlHandlers'].map(moduleText).join('\n;')+
     ';({settleInterruptedSeats,interruptedSeats,waitForTask})',sandbox)
  assert.equal(logic.interruptedSeats(state,{x:'frame'},300099).length,0)
  assert.equal(logic.interruptedSeats(state,{x:'writing'},300101).length,0)
@@ -167,4 +168,33 @@ console.log('PASS lookup suffix excludes examples, quotes, code, mixed controls 
  const rendered=inspect({role:{id:'x'},store:{settings:{}},chat,userMessage:{id:'y'}},false).text
  for(const name of ['正常回合','補充回合','指定接話','延後發言'])assert.ok(rendered.includes('['+name+'] Claude 已閉言'))
  console.log('PASS private prompt includes distinct quiet phases')
+}
+{
+ const request={...message,stTask:true}
+ const wave={messageId:request.id,round:2,limit:5,loop:true,index:0,auto:true,voters:['g','c'],calls:[],groups:[{ids:['g','c']}]}
+ const record={chatId:chat.id,sourceMessageId:request.id,type:'assistant',status:'received',roleId:'g',stFile:{id:'local'},content:'private report body'}
+ const check=(row,extra={})=>{
+   const current={...role,stSession:undefined,stPending:undefined}
+   const info={...input,role:current,chat:{...chat,otWave:wave},userMessage:request,messages:[row]}
+   const initial=api.stPrompt(info,'first',full,context,frame)
+   api.stConfirm(current,'first')
+   Object.assign(wave.groups[0],extra)
+   const next=api.stPrompt(info,'again',full,context,frame)
+   wave.groups[0]={ids:['g','c']}
+   return {initial,next}
+ }
+ const {initial,next}=check(record)
+ assert.match(initial,/你已提交本任務/)
+ assert.match(next,/你已提交本任務/)
+ assert.match(next,/Gemini \+ Claude/)
+ assert.doesNotMatch(next,/現在輪到你|私人資料|private report body|【任務回報】/)
+ for(const diff of [{roleId:'c'},{status:'error'},{chatId:'other'},{sourceMessageId:'other'},{stFile:undefined}]){
+   const fresh=check({...record,...diff}).next
+   assert.doesNotMatch(fresh,/你已提交/)
+   assert.match(fresh,/【任務回報】/)
+ }
+ for(const extra of [{poll:true},{offer:{by:'Claude',owner:'c',offer:'FIRST'}}]){
+   assert.doesNotMatch(check(record,extra).next,/已提交|ST_REPORT|【任務回報】/)
+ }
+ console.log('PASS task prompt follows actual saved report, role isolation, failed writes, poll, handoff and reconnect')
 }

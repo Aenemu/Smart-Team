@@ -1,9 +1,30 @@
+function openDirect(store, key, deps) {
+    const old = Object.values(store.chatsById).find(c=>c.directKey===key);
+    if (old) {
+        store.currentChatId = old.id;
+        markChatRead(store, old);
+        return old;
+    }
+    const sites = {chatgpt:'ChatGPT',claude:'Claude',gemini:'Gemini',grok:'Grok',deepseek:'DeepSeek'};
+    const id = key.slice(key.indexOf(':')+1);
+    const external = key.startsWith('external:') && store.settings.externalModelsById?.[id];
+    if (!external && (key !== 'site:'+id || !Object.hasOwn(sites,id))) throw Error('找不到聯絡人');
+    const agent = external ? {modelSource:'external',externalModelId:id} : {modelSource:'site',chatSite:id};
+    const existing = Object.values(store.rolesById).find(r=> external ? r.externalModelId===id :
+        r.chatSite===id && !r.chatGptGptsUrl && !r.grokProjectUrl);
+    const name = existing?.name || (external ? external.name : sites[id]);
+    const chat = createChat(store,{name,mode:'collaborative'},deps);
+    Object.assign(chat,{directKey:key,autoChat:false,pollOrder:false,randomReplies:false,supplementReplies:false});
+    const role = createGroupRole(store,{chatId:chat.id,...agent,name},deps.newId('role'),deps.now());
+    chat.status = role.status==='ready'?'ready':'initializing';
+    return chat;
+}
 function createChatHandlers(deps) {
     return [
         {
             type: "GROUP_CHAT_CREATE",
             handler: async (l)=>{
-                const { store: u, result: p } = await mutateStore((d)=>createChat(d, l, deps));
+                const { store: u, result: p } = await mutateStore((d)=>l.direct ? openDirect(d,l.direct,deps) : createChat(d, l, deps));
                 return await deps.broadcastStoreUpdated(u), {
                     ok: !0,
                     chat: p,
@@ -50,6 +71,17 @@ function createChatHandlers(deps) {
             handler: async (l)=>{
                 const u = isRecord(l.patch) ? l.patch : l, p = deps.now(), { store: d, result: v } = await mutateStore((w)=>{
                     const b = requireStoredChat(w, l.chatId), R = [];
+                    if (typeof u.myName === "string") {
+                        if (b.directKey) throw Error("請在群聊設定群暱稱");
+                        const name = u.myName.trim();
+                        if (name) {
+                            assertValidRoleName(name);
+                            if (/[<>＠]/.test(name) || /^(所有人|編排|编排|orchestration)$/i.test(name)) throw Error("請換一個群暱稱");
+                            if (getChatRoles(w,b).some(r=>r.name.toLowerCase()===name.toLowerCase())) throw Error("本群已有同名成員");
+                            b.myName = name;
+                        } else delete b.myName;
+                        R.push("myName");
+                    }
                     if (u.name !== void 0) {
                         const h = Zn(u.name, "群聊名稱不能為空");
                         b.name = h, R.push("name");
@@ -123,7 +155,7 @@ function createChatHandlers(deps) {
                     ];
                     for (const m of y)delete b.messagesById[m];
                     R.messageIds = [], R.nextMessageSeq = 1, R.updatedAt = p;
-                    delete R.stQuiet; delete R.stQuietSeq; delete R.otWave;
+                    delete R.stLocalNotices; delete R.stQuiet; delete R.stQuietSeq; delete R.otWave;
                     for (const m of h){
                         const _ = b.rolesById[m];
                         _ && (deps.runtimeFrames.removeRole(R.id, _.id), _.status = "loading", _.contextCursor = 0, delete _.stSession, delete _.stPending, delete _.stQuietSeen, _.updatedAt = p, delete _.geminiConversationId, delete _.geminiConversationUrl, delete _.lastPromptMessageId, delete _.replyAttemptId);

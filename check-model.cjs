@@ -8,7 +8,7 @@ function element(){
  return {events:{},hidden:false,dataset:{},setAttribute(){},focus(){},addEventListener(t,f){this.events[t]=f},querySelector(k){return fields[k]||=(element())}}
 }
 const buttons=[...html.matchAll(/data-site="(\w+)" data-name="(\w+)"/g)].map(m=>({...element(),dataset:{site:m[1],name:m[2]}}))
-assert.equal(buttons.length,4)
+assert.equal(buttons.length,5)
 const picker=vm.runInNewContext(js.slice(js.indexOf('function createMemberPicker(deps)'),js.indexOf('// src/teamPage/orchestrationPresets.js'))+';createMemberPicker',{document:{activeElement:null}})
 const modal=element(),form=element(),close=element(),chat={id:'test',roleIds:[]}
 modal.hidden=true;modal.querySelectorAll=()=>buttons
@@ -41,10 +41,10 @@ async function main(){
  }
  assert.equal(form.querySelector('button').disabled,true)
  assert.equal(form.querySelector('button').textContent,'已加入全部智能體')
- assert.deepEqual(history,['ChatGPT','Claude','Gemini','Grok'])
+ assert.deepEqual(history,['ChatGPT','Claude','Gemini','Grok','DeepSeek'])
  chat.roleIds=[];test.renderAddPersonDialog();assert.equal(form.querySelector('button').disabled,false)
  test.openAddPersonDialog();chat.id='other';await buttons[0].events.click()
- assert.equal(history.length,4)
+ assert.equal(history.length,buttons.length)
  console.log('PASS single click, double-click lock, no alias duplicates, chat switch')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

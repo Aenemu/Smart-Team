@@ -26,6 +26,7 @@ export interface ChatSiteAdapter {
   isGenerating(): boolean
   checkStatus?(): SiteStatusInfo
   stopGenerating(): Promise<boolean>
+  findSendButton?(editor: HTMLTextAreaElement): HTMLElement | undefined
   fillAndSend(content: string, autoSend?: boolean): Promise<void>
   collectPromptDiagnostics(): Record<string, unknown>
 }

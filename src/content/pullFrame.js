@@ -3,6 +3,7 @@ function otReader(site,session){
     chatgpt:['[data-user-message-bubble],[data-message-author-role="user"],[data-turn="user"],.user-message-bubble-color','[data-chatgpt-assistant-response][data-final-response] [data-response-body],[data-message-author-role="assistant"],[data-turn="assistant"] .markdown,[data-testid^="conversation-turn-"] .markdown,article .markdown.prose'],
     gemini:['[data-testid="user-prompt-content"],user-query,user-query-content,.user-query-container,.query-text','section[data-test-id="model-response"][data-turn-status="settled"] [data-model-response-turn-id],model-response message-content,.model-response-text,model-response .markdown,model-response,.response-container-content message-content'],
     claude:['[data-testid="user-message"],.font-user-message','[data-testid="assistant-message"],.font-claude-response,.font-claude-response-body'],
+    deepseek:['[data-message-author-role="user"],[data-virtual-list-item-key] .ds-message--user','[data-virtual-list-item-key] .ds-message .ds-markdown:not(.ds-think-content .ds-markdown)'],
     grok:['[data-testid="user-message"],[data-message-author-role="user"]','[data-testid="assistant-message"],[data-message-author-role="assistant"]']
   }
   let sent,stable
@@ -24,7 +25,7 @@ function otReader(site,session){
     const replies=outer(nodes(answer).filter(el=>!el.closest(user)))
     const leaf=replies.at(-1)
     const root=leaf&&(!last||!!(last.compareDocumentPosition(leaf)&4))?leaf:null
-    const body=root?(site.id==='claude'?site.readResponseText(root):read(root)):''
+    const body=root?((site.id==='claude'||site.id==='deepseek')?site.readResponseText(root):read(root)):''
     return {last,users:users.length,count:replies.length,root,body}
   }
   function start(value=''){

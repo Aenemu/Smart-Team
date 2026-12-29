@@ -3,6 +3,7 @@ function otComposer(adapter) {
     chatgpt:['ChatGPT','#prompt-textarea','[data-testid="composer-text-input"]','form[data-type="unified-composer"]','[data-testid="composer"]','[id="composer-background"]','chat-input'],
     claude:['Claude','[data-testid="chat-input"]','[data-testid="chat-input-container"]','[data-testid="composer"]','[data-testid="chat-input-textarea"]','.is-editor-empty.ProseMirror'],
     gemini:['Gemini','rich-textarea','quill-editor','.ql-editor','.text-input-field','input-area-v2','input-area','[data-test-id="input-area"]','[data-testid="chat-input"]'],
+    deepseek:['DeepSeek','textarea[name="search"]','textarea[placeholder*="DeepSeek"]','textarea[placeholder*="发送消息"]','textarea[placeholder*="傳送訊息"]'],
     grok:['Grok','.query-bar','[data-testid="chat-input"]','[data-testid="query-bar"]','[data-testid="message-input"]','[data-testid="chat-composer"]']
   }
   if(!sites[adapter.id])return adapter
@@ -10,7 +11,7 @@ function otComposer(adapter) {
   const editors='textarea,[contenteditable]:not([contenteditable="false"]),[role="textbox"],input[type="text"]'
   const excluded='[hidden],[inert],[aria-hidden="true"],[role="search"],[role="searchbox"],[contenteditable="false"][role="textbox"],nav,aside,[data-message-author-role],[data-testid="user-message"],model-response,pre,code,.monaco-editor,.cm-editor'
   const get=(node,key)=>node.getAttribute(key)||''
-  const describe=node=>['id','class','aria-label','title','placeholder','data-testid','data-test-id','data-placeholder','name','mattooltip'].map(k=>get(node,k)).join(' ')
+  const describe=node=>['id','class','aria-label','title','placeholder','data-testid','data-test-id','data-placeholder','name','mattooltip'].map(k=>adapter.id==='deepseek'&&k==='name'&&node.matches('textarea[name="search"]')?'':get(node,k)).join(' ')
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
   const visible=node=>{
     if(!node?.isConnected||node.disabled||node.readOnly||get(node,'aria-disabled')==='true'||node.closest(excluded))return false
@@ -172,6 +173,10 @@ function otComposer(adapter) {
     }
     const nearby=eligible.filter(item=>item.local)
     const pool=nearby.length?nearby:eligible
+    if(!stopping&&!pool.length&&el?.matches('textarea')&&adapter.findSendButton){
+      const candidate=adapter.findSendButton(el)
+      if(candidate&&visible(candidate)&&!unsafe.test(label(candidate))&&!stopRE.test(label(candidate)))return candidate
+    }
     return pool.length===1?pool[0].btn:null
   }
   const check=live=>{if(!live())throw Error('已取消這次傳送。')}
@@ -189,21 +194,44 @@ function otComposer(adapter) {
     const old=text(el)
     // Only an automatic group send may replace an existing draft.
     if(old&&!same(el,value)&&(!auto||!we()||!w.getAssignedRole()))throw error('已保留原有草稿，請到群聊內傳送。')
-    if(!same(el,value)){
-      for(const method of native(el)?[putNative]:[paste,insert,blocks]){
-        check(live)
-        if(!visible(el)||text(el)!==old)break
-        try{method(el,value,old,live)}catch{}
-        await wait(150)
-        check(live)
-        if(!visible(el))el=editor()
-        if(!el)throw error('輸入框已重新載入，請點 ↗ 確認草稿。')
-        if(same(el,value))break
-      }
+    // Retry only the fill. Once the button is clicked there is no path back here.
+    const guarded=auto && we() && !!w.getAssignedRole()
+    const changed=()=>error('輸入內容已變更，未傳送。')
+    const waitForEditor=async ms=>{
+      let edited=false
+      const onEdit=event=>{if(event.isTrusted)edited=true}
+      document.addEventListener?.('beforeinput',onEdit,true)
+      try{await wait(ms)}finally{document.removeEventListener?.('beforeinput',onEdit,true)}
+      check(live)
+      if(edited)throw changed()
     }
-    await wait(130)
-    check(live)
-    if(!visible(el)||!same(el,value))throw error('網頁沒有完整保留輸入文字，未傳送。請點 ↗ 檢查草稿。')
+    let stable=false
+    for(let index=0;index<3;index++){
+      if(index){
+        await waitForEditor(index===1?350:800)
+        check(live)
+        el=editor()
+        if(!el)continue
+      }
+      const before=text(el)
+      if(!same(el,value)){
+        if(before && before!==old && !clean(value).startsWith(before))throw changed()
+        const method=native(el)?putNative:[paste,insert,blocks][index]
+        try{method(el,value,before,live)}catch{}
+      }
+      await waitForEditor(180)
+      if(!visible(el))el=editor()
+      if(el && same(el,value)){
+        await waitForEditor(180)
+        if(visible(el)&&same(el,value)){stable=true;break}
+      }
+      if(el && visible(el)){
+        const actual=text(el)
+        if(actual && actual!==old && !clean(value).startsWith(actual))throw changed()
+        if(!guarded && actual!==old)break
+      }else if(!guarded)break
+    }
+    if(!stable)throw error('網頁沒有完整保留輸入文字，未傳送。請點 ↗ 檢查草稿。')
     if(!auto)return
     const due=Date.now()+7500
     let btn
@@ -212,7 +240,7 @@ function otComposer(adapter) {
       if(!visible(el)||!same(el,value))throw error('輸入內容已變更，未傳送。')
       btn=button(el,false)
       if(btn)break
-      await wait(190)
+      await waitForEditor(190)
     }while(Date.now()<due)
     if(!btn)throw error('找不到可用的傳送按鈕，已保留草稿。請點 ↗ 檢查頁面。')
     check(live)
@@ -228,9 +256,10 @@ function otComposer(adapter) {
     throw error('已點擊傳送，未能確認送出。請先到 ↗ 核對是否已有訊息，避免重複傳送。')
   }
   adapter.fillAndSend=send
+  const nativeStop=adapter.id==='deepseek'?adapter.stopGenerating:null
   adapter.stopGenerating=async()=>{
     const stop=button(editor(),true)
-    if(!stop)return false
+    if(!stop)return nativeStop?nativeStop():false
     stop.click()
     return true
   }

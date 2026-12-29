@@ -95,7 +95,7 @@ function stTerminal(text) {
       continue
     }
     if(edge){fence=edge[1];continue}
-    const tag=/^ {0,3}<ST[_:](SEND:([^<>\r\n]{1,512})|QUIET|DEFER)>[ \t]*$/.exec(line)
+    const tag=/^ {0,3}<ST[_:]((?:SEND|FIRST):([^<>\r\n]{1,512})|QUIET|DEFER)>[ \t]*$/.exec(line)
     if(!tag)continue
     if(i!==lines.length-1){earlier=true;continue}
     if(earlier)return null
@@ -114,6 +114,8 @@ function stReply(db,chat,role,id,text,hasImages=false,alreadySpoke=false,afterRe
   if(typeof text!=='string')return text
   const msg=db.messagesById[id]
   if(!msg||msg.orchestrationRunId||msg.orchestrationKind)return stIsQuiet(text)?'<ST_QUIET>':stMemoLine(text).body
+  const schedule=chat.otWave?.messageId===id?chat.otWave:null
+  if(msg.cancelledPoll||scheduleControl(schedule,role,text))return '<ST_QUIET>'
   const parsed=stMemoLine(text.trimEnd())
   if(parsed.invalid&&typeof logTeamEvent==='function'){
     const incomplete=/^\s*<ST[_:]MEMO:[^>\r\n]*$/m.test(text)
@@ -135,8 +137,9 @@ function stReply(db,chat,role,id,text,hasImages=false,alreadySpoke=false,afterRe
   }
   if(!hasImages&&!/^(?: {4}| {0,3}\t)/.test(body)&&(stIsQuiet(body)||otQuietMatch(body,role.replyAttemptId))){
     if(alreadySpoke)return '<ST_QUIET>'
+    schedule?.quiet?.push(role.id)
     const wave=chat.otWave?.messageId===id?chat.otWave:null
-    const phase=wave?.groups?.[wave.index]?.deferred?'defer':wave?.calls?.some(call=>call.to===role.id)?'call':wave?.second?'supplement':'main'
+    const phase=wave?.groups?.[wave.index]?.deferred?'defer':wave?.calls?.some(call=>call.to===role.id)?'call':'main'
     if(typeof logTeamEvent==='function')logTeamEvent(role,'quiet_'+phase)
     chat.stQuietSeq=(chat.stQuietSeq||0)+1
     chat.stQuiet=[...(chat.stQuiet||[]),{seq:chat.stQuietSeq,id:role.id,name:role.name,turn:id,phase}].slice(-32)
@@ -145,5 +148,6 @@ function stReply(db,chat,role,id,text,hasImages=false,alreadySpoke=false,afterRe
   if(!body.trim()&&!hasImages)return '<ST_QUIET>'
   if(hasImages&&stIsQuiet(body))return ''
   const result=stFinish(db,chat,role,id,body)
+  if(schedule&&(hasImages||result!=='<ST_QUIET>'))schedule.spoke=true
   return hasImages&&result==='<ST_QUIET>'?'':result
 }

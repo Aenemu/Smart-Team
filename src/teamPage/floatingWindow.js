@@ -12,18 +12,34 @@ function createFloatingWindowControls(deps) {
         deps.appShellEl.style.width = `${Math.min(Math.max(760, C), b)}px`, deps.appShellEl.style.height = `${Math.min(Math.max(520, p), d)}px`, window.requestAnimationFrame(s);
     }
     function s() {
-        if (deps.appShellEl.classList.contains("fullscreen") || deps.appShellEl.style.transform !== "none") return;
+        if (deps.appShellEl.classList.contains("minimized") || deps.appShellEl.classList.contains("fullscreen") || deps.appShellEl.style.transform !== "none") return;
         const C = deps.appShellEl.getBoundingClientRect();
         a(C.left, C.top);
     }
-    function l(C) {
-        C && g(!1), !C && deps.appShellEl.style.transform !== "none" && o(), deps.appShellEl.classList.toggle("minimized", C), deps.windowLauncherEl.hidden = !C, deps.toggleWindowSizeEl.textContent = C ? "□" : "−", deps.toggleWindowSizeEl.setAttribute("aria-expanded", String(!C)), C || window.requestAnimationFrame(s);
+    function l(minimized) {
+        const shell = deps.appShellEl;
+        if (minimized) g(false);
+        else {
+            // Restore CSS centering without measuring a display:none element.
+            shell.style.left = "";
+            shell.style.top = "";
+            shell.style.transform = "";
+        }
+        shell.classList.toggle("minimized", minimized);
+        deps.windowLauncherEl.hidden = !minimized;
+        deps.toggleWindowSizeEl.setAttribute("aria-expanded", String(!minimized));
     }
-    function g(C) {
-        C && (deps.appShellEl.style.left = "", deps.appShellEl.style.top = "", deps.appShellEl.style.transform = "", deps.appShellEl.classList.remove("minimized"), deps.windowLauncherEl.hidden = !0, deps.toggleWindowSizeEl.textContent = "−", deps.toggleWindowSizeEl.setAttribute("aria-expanded", "true")), deps.appShellEl.classList.toggle("fullscreen", C), deps.toggleFullscreenEl.textContent = C ? "⤡" : "⛶", deps.toggleFullscreenEl.setAttribute("aria-pressed", String(C)), deps.toggleFullscreenEl.setAttribute("aria-label", C ? "退出全螢幕" : "全螢幕視窗"), deps.toggleFullscreenEl.title = C ? "退出全螢幕" : "全螢幕視窗";
+    function g(fullscreen) {
+        if (fullscreen) l(false);
+        deps.appShellEl.classList.toggle("fullscreen", fullscreen);
+        const button = deps.toggleFullscreenEl;
+        button.textContent = fullscreen ? "⤡" : "⛶";
+        button.setAttribute("aria-pressed", String(fullscreen));
+        button.title = fullscreen ? "退出全螢幕" : "全螢幕視窗";
+        button.setAttribute("aria-label", button.title);
     }
     function E() {
-        var T, R, N, G, U;
+        var T, R, N, G;
         let C = 0, p = 0, b, d = 0, y = 0, S = 0, k = 0, f;
         deps.appShellEl.addEventListener("pointerdown", (O)=>{
             if (O.button !== 0 || deps.appShellEl.classList.contains("fullscreen") || !x(O)) return;
@@ -47,11 +63,11 @@ function createFloatingWindowControls(deps) {
             var Y;
             f === O.pointerId && (f = void 0, deps.appShellEl.classList.remove("resizing"), (Y = deps.windowResizeHandleEl) != null && Y.hasPointerCapture(O.pointerId) && deps.windowResizeHandleEl.releasePointerCapture(O.pointerId));
         }
-        (N = deps.windowResizeHandleEl) == null || N.addEventListener("pointerup", w), (G = deps.windowResizeHandleEl) == null || G.addEventListener("pointercancel", w), (U = deps.closeWindowEl) == null || U.addEventListener("click", ()=>l(!0)), deps.toggleWindowSizeEl.addEventListener("click", ()=>l(!deps.appShellEl.classList.contains("minimized"))), deps.toggleFullscreenEl.addEventListener("click", ()=>g(!deps.appShellEl.classList.contains("fullscreen"))), g(deps.appShellEl.classList.contains("fullscreen")), deps.windowLauncherEl.addEventListener("click", ()=>l(!1)), window.addEventListener("resize", s);
+        (N = deps.windowResizeHandleEl) == null || N.addEventListener("pointerup", w), (G = deps.windowResizeHandleEl) == null || G.addEventListener("pointercancel", w), deps.toggleWindowSizeEl.addEventListener("click", ()=>l(!deps.appShellEl.classList.contains("minimized"))), deps.toggleFullscreenEl.addEventListener("click", ()=>g(!deps.appShellEl.classList.contains("fullscreen"))), g(deps.appShellEl.classList.contains("fullscreen")), deps.windowLauncherEl.addEventListener("click", ()=>l(!1)), window.addEventListener("resize", s);
     }
     function x(C) {
         const p = C.target;
-        if (p != null && p.closest('button, input, textarea, select, a, [role="button"], .settings-menu, .modal')) return !1;
+        if (p != null && p.closest('summary, .st-more, .st-grip, button, input, textarea, select, a, [role="button"], .settings-menu, .modal')) return !1;
         const b = deps.appShellEl.getBoundingClientRect();
         return C.clientY - b.top <= 52;
     }

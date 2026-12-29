@@ -25,6 +25,7 @@ export {
   controlActions,
   localizedPrompts,
   maxRoleNameLength,
+  assertValidRoleName,
   getDefaultChatSiteUrl,
   createGroupRole,
   defaultReviewAttempts,

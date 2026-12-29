@@ -58,6 +58,9 @@ async function testRename(){
  }
  document.createElementNS=(ns,tag)=>document.createElement(tag)
  Object.assign(scope,{roleMentionLabelOptionsFromSettings:noop,roleMentionLabel:r=>r.name})
+ let picked
+ Object.assign(scope,{stFace:noop,stLabel:zh=>zh,stAvatar:id=>{picked=id}})
+ scope.stEditableFace=vm.runInNewContext(part('function stEditableFace(', 'function stAvatar(id)')+';stEditableFace',scope)
  const panel=vm.runInNewContext(part('const S0 = [','function O0(e) {')+';k0',scope)
  const role={name:'Grok',chatSite:'grok',id:'g',chatId:'chat1',status:'ready'}
  const store={rolesById:{g:role},settings:{language:'zh',externalModelOrder:[]}}
@@ -73,8 +76,10 @@ async function testRename(){
    role.geminiConversationUrl=src
    role.contextCursor=3
    ui.renderRolePanel()
+   assert.equal(deps.rolePanelEl.inert,true)
+   assert.ok(!made.some(el=>el.className==='st-chat-link'))
    assert.equal(made.find(el=>el.className==='status-pill status-'+status)?.textContent,label)
-   assert.deepEqual(made.filter(el=>el.className==='role-meta-item').map(el=>el.textContent),['已讀 3 條'])
+   assert.deepEqual(made.filter(el=>el.className==='role-meta-item').map(el=>el.textContent),['未讀 0 條新消息'])
    assert.ok(!made.some(el=>['等待連線','網頁已連線','連線 API'].includes(el.textContent)))
  }
  console.log('PASS member status and read progress without a second connection label')
@@ -92,6 +97,9 @@ async function testRename(){
  let mention
  deps.insertMention=person=>{mention=person}
  made.find(el=>el.className?.startsWith('role-avatar ')).fire('click')
+ assert.equal(picked,role.id)
+ assert.equal(mention,undefined)
+ made.find(el=>el.className?.startsWith('role-avatar ')).fire('contextmenu')
  assert.equal(mention,role)
  assert.ok(!dialog.open)
  mention=undefined
@@ -111,8 +119,30 @@ async function testRename(){
  assert.equal(dialog.open,false)
  assert.equal(calls.length,2)
  assert.deepEqual(JSON.parse(JSON.stringify(calls[1])),['GROUP_ROLE_UPDATE',{roleId:'g',patch:{name:'小星'}}])
- console.log('PASS read-only website label, avatar mention, click name to rename, cancel, validation, name-only submission')
+ console.log('PASS read-only website label, avatar picker, right-click mention, click name to rename, cancel, validation, name-only submission')
 }
 testRename().catch(e=>{console.error(e);process.exitCode=1})
 
 
+
+{
+ const manifest=JSON.parse(read('manifest.json'))
+ if(process.argv[2]==='Firefox'){
+   assert.equal(manifest.browser_specific_settings.gecko.strict_min_version,'140.0')
+   assert.equal(manifest.browser_specific_settings.gecko_android.strict_min_version,'142.0')
+ }
+ for(const text of [js,read('assets/graph.js')])assert.doesNotMatch(text,/\.innerHTML\s*=(?!=)/)
+ const node=tag=>({tag,style:{},children:[],append(item){this.children.push(item)}})
+ const lib=fs.readFileSync('vendor/markdown.js','utf8')
+ const src=fs.readFileSync('src/teamPage/messagesView.js','utf8')
+ const render=vm.runInNewContext(lib+'\n;'+src.slice(0,src.indexOf('function el('))+src.slice(src.indexOf('function renderMarkdownNodes('))+';renderMarkdownNodes',
+   {document:{createDocumentFragment:()=>node('root'),createElement:node}})
+ const doc=render('**strong** [site](https://example.org)\n\n<iframe>raw</iframe>\n\n~~~js\nconst a=1\n~~~\n\n|a|b|\n|---|---|\n|1|2|')
+ const all=[]
+ function walk(n){if(typeof n==='object'){all.push(n);n.children.forEach(walk)}}
+ walk(doc)
+ for(const tag of ['strong','code','table','td','a'])assert(all.some(n=>n.tag===tag),tag)
+ assert(!all.some(n=>n.tag==='iframe'))
+ assert.equal(all.find(n=>n.tag==='a').href,'https://example.org')
+ console.log('PASS safe Markdown elements, inactive raw markup, text-only graph labels and browser minima')
+}

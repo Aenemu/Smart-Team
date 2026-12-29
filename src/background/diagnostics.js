@@ -1,6 +1,6 @@
 // No free-form fields, prompts, identifiers or memo activity. Reset on worker restart.
 const teamEvents=[]
-const teamEventCodes = new Set(['broadcast','mention','call','defer','supplement','sent','received','error','stale','fault','lookup','receipt','acknowledged','interrupted','duplicate','privateBlocked','quiet_main','quiet_call','quiet_defer','quiet_supplement','emptyReply','mixedReceipt','badSyntax','partialTag'])
+const teamEventCodes = new Set(['draftChanged','fillFailed','poll','offer','accept','decline','roundLimit','roundError','roundSilent','broadcast','mention','call','defer','supplement','sent','received','error','stale','fault','lookup','receipt','acknowledged','interrupted','duplicate','privateBlocked','quiet_main','quiet_call','quiet_defer','quiet_supplement','emptyReply','mixedReceipt','badSyntax','partialTag'])
 function logTeamEvent(role,code) {
   if (!teamEventCodes.has(code)) return
   const site=role?.modelSource==='external'?'external':role?.chatSite

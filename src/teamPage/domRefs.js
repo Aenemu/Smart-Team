@@ -6,7 +6,6 @@ function D(e) {
 function Ua() {
     return {
         appShellEl: D("#app"),
-        closeWindowEl: D("#close-window"),
         toggleWindowSizeEl: D("#toggle-window-size"),
         toggleFullscreenEl: D("#toggle-fullscreen"),
         storeSummaryEl: D("#store-summary"),

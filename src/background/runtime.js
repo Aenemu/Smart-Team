@@ -23,6 +23,7 @@ import {
   roleMentionLabelOptionsFromSettings,
   loadStore,
   maxRoleNameLength,
+  assertValidRoleName,
   createGroupRolesBatch,
   createRoleTemplate,
   updateRoleTemplate,

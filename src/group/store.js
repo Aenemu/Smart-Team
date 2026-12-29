@@ -462,6 +462,7 @@ function normalizeSettings(raw, storedVersion = I) {
     if (!p(raw)) return defaultSettings();
     const r = normalizeExternalModelRecord(raw.externalModelsById), o = readSettingsChatSite(raw.defaultChatSite);
     return {
+        ...(typeof raw.personalName==="string" && raw.personalName.trim() ? {personalName:raw.personalName.trim()} : {}),
         defaultMode: raw.defaultMode === "collaborative" ? "collaborative" : v.defaultMode,
         maxContextChars: typeof raw.maxContextChars == "number" ? raw.maxContextChars : v.maxContextChars,
         defaultChatSite: storedVersion < 6 && o === "gemini" ? v.defaultChatSite : o,

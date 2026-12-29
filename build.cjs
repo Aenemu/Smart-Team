@@ -67,7 +67,7 @@ function build(target) {
     delete m.version_name
     delete m.declarative_net_request
     m.background={scripts:['background.js'],type:'module'}
-    m.browser_specific_settings={gecko:{id:'openteam-3web-local@openteam.invalid',strict_min_version:'140.0',data_collection_permissions:{required:['personalCommunications','websiteContent']}}}
+    m.browser_specific_settings={gecko_android:{strict_min_version:"142.0"},gecko:{id:'openteam-3web-local@openteam.invalid',strict_min_version:'140.0',data_collection_permissions:{required:['personalCommunications','websiteContent']}}}
     const templates=rules.map(({id,priority,action,condition})=>({id,priority,action,condition:{urlFilter:condition.urlFilter}}))
     emit('firefox-start.js',read('firefox-start.js'))
     emit('launch.js',"import {startFirefox} from './firefox-start.js'\nstartFirefox(globalThis.browser,"+JSON.stringify(templates)+")\n")
@@ -77,7 +77,11 @@ function build(target) {
   json('manifest.json',m)
   emit('team.html',html)
   emit('使用說明.txt',guide)
-  emit('assets/graph.js',fs.readFileSync('vendor/graph.js'))
+  // X6 labels in this editor are plain text. Never interpret them as HTML.
+  const graph=fs.readFileSync('vendor/graph.js','utf8')
+  const sinks=/\.innerHTML=(?!=)/g
+  if(graph.match(sinks)?.length!==6)throw Error('Review updated graph label rendering')
+  emit('assets/graph.js',Buffer.from(graph.replace(sinks,'.textContent=')))
   emit('assets/store.js',api+bundles.group)
   emit('background.js',api+bundles.background)
   emit('team.js',api+bundles.teamPage)

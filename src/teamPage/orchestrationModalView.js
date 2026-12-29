@@ -75,7 +75,7 @@ function createOrchestrationModalView(deps) {
                 (W = V.dataTransfer) == null || W.setData("application/x-openteam-role-id", v.id);
             });
             const M = document.createElement("span");
-            M.className = `orchestration-person-avatar ${Wl(v.id)}`, M.textContent = roleInitial(v.name);
+            M.className = `orchestration-person-avatar ${Wl(v.id)}`, M.textContent = roleInitial(v.name); stFace(M,v.id);
             const P = document.createElement("div");
             P.className = "orchestration-person-body";
             const z = document.createElement("div");

@@ -116,6 +116,7 @@ function createControlClient(deps) {
                 url: _
             }), y({
                 type: "hello",
+                reportWait: 1,
                 extensionVersion: deps.getExtensionVersion(),
                 protocolVersion: protocolVersion,
                 profileId: deps.getProfileId(),
@@ -150,6 +151,7 @@ function createControlClient(deps) {
                 lastError: "OpenTeam CLI daemon connection failed."
             });
         }, t.onclose = (x)=>{
+            for(const finish of fileRequests.values())finish();
             ve("warn", "socket:close", {
                 url: _,
                 code: x.code,
@@ -166,7 +168,25 @@ function createControlClient(deps) {
             }), b());
         };
     }
+    const fileRequests=new Map();
+    function reportFiles(op,names){
+        if(!t||t.readyState!==WebSocket.OPEN)throw Error('請啟動新版 Smart Team EXE 並開啟本機智能體控制。');
+        const id=crypto.randomUUID();
+        return new Promise((resolve,reject)=>{
+            const timer=deps.setTimer(()=>{fileRequests.delete(id);reject(Error('EXE 未回應，請確認已使用 1.5.14 或更新版本。'))},15000);
+            fileRequests.set(id,result=>{
+                deps.clearTimer(timer);fileRequests.delete(id);
+                if(result?.ok)resolve(result);
+                else reject(Error('EXE 無法處理文件，請確認檔案未被占用，然後重試。'));
+            });
+            try{y({type:'reportFiles',op,names,id})}catch{fileRequests.get(id)()}
+        });
+    }
     async function w(_) {
+        if(fileRequests.size&&typeof _==='string'){
+            const packet=JSON.parse(_);
+            if(packet?.type==='reportFilesResult'){fileRequests.get(packet.id)?.(packet.result);return}
+        }
         var T;
         const k = parseDaemonMessage(_);
         if (!k) {
@@ -212,6 +232,7 @@ function createControlClient(deps) {
         o !== void 0 && (deps.clearTimer(o), o = void 0, ve("info", "reconnect:cleared"));
     }
     function h() {
+        for(const finish of fileRequests.values())finish();
         const _ = t;
         t = void 0, _ && (ve("warn", "socket:close-requested", {
             activeUrl: r,
@@ -244,6 +265,7 @@ function createControlClient(deps) {
         }));
     }
     return {
+        reportFiles,
         sync: c,
         stop: l,
         status: u

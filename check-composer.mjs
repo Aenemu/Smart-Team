@@ -5,7 +5,7 @@ const base='dist/'+process.argv[2]+'/'
 const code=fs.readFileSync(base+'content.js','utf8')
 const part=(from,to)=>{const a=code.indexOf(from),b=code.indexOf(to,a);assert(a>=0&&b>a,from);return code.slice(a,b)}
 const body=part('function otComposer(adapter)','// src/content/session.js').trim().replace(/;$/, '')
-for(const id of ['chatgpt','gemini','claude','grok']){
+for(const id of ['chatgpt','gemini','claude','grok','deepseek']){
  let now=0,writing=false,after=false
  const turn={messageId:'m',replyAttemptId:'a',chatId:'c',roleId:id,marker:'OTQUIET0123456789ABCD'}
  const user={closest:()=>null,textContent:'previous',compareDocumentPosition:()=>after?4:2}
@@ -116,6 +116,7 @@ for(const [id,tag,attrs,opts] of [
  ['gemini','div',{contenteditable:'true',class:'ql-editor'},{paste:true}],
  ['claude','div',{contenteditable:'true','data-testid':'chat-input'},{paste:true}],
  ['claude','div',{contenteditable:'true',class:'ProseMirror'},{blockInsert:true,label:'送信'}],
+ ['deepseek','textarea',{name:'search',placeholder:'傳送訊息給 DeepSeek'},{}],
  ['grok','textarea',{'aria-label':'Ask Grok'},{label:'Submit'}]
 ]){
  const f=fixture(id,tag,attrs,opts)
@@ -133,6 +134,7 @@ for(const [id,tag,attrs,opts] of [
  ['chatgpt','textarea',{id:'prompt-textarea'},{}],
  ['gemini','div',{class:'ql-editor',contenteditable:'true'},{paste:true}],
  ['claude','div',{'data-testid':'chat-input',contenteditable:'true'},{}],
+ ['deepseek','textarea',{name:'search',placeholder:'傳送訊息給 DeepSeek'},{}],
  ['grok','textarea',{'aria-label':'Ask Grok'},{}]
 ]){
  const f=fixture(id,tag,attrs,opts)
@@ -144,6 +146,33 @@ for(const [id,tag,attrs,opts] of [
  await f.driver.fillAndSend(payload)
  assert.equal(f.summary().submitted,payload)
  assert.equal(f.summary().clicks,1)
+}
+{
+ const mk=()=>fixture('claude','textarea',{'data-testid':'chat-input'})
+ const retry=mk()
+ let resets=0
+ await retry.driver.fillAndSend(payload,true,()=>{
+   if(retry.el.value && resets<2){retry.el.value='';resets++}
+   return true
+ })
+ assert.equal(resets,2)
+ assert.equal(retry.summary().clicks,1)
+ assert.equal(retry.summary().submitted,payload)
+ const fail=mk()
+ let attempts=0
+ await assert.rejects(fail.driver.fillAndSend(payload,true,()=>{
+   if(fail.el.value){attempts++;fail.el.value=''}
+   return true
+ }),/沒有完整保留/)
+ assert.equal(attempts,3)
+ assert.equal(fail.summary().clicks,0)
+ const cancel=mk()
+ await assert.rejects(cancel.driver.fillAndSend(payload,true,()=>{
+   cancel.el.value=''
+   return cancel.summary().now<350
+ }),/取消/)
+ assert.equal(cancel.summary().clicks,0)
+ console.log('PASS lost input retries at most three fills, one click, cancellation stops retries')
 }
 const standalone=fixture('chatgpt','textarea',{id:'prompt-textarea'},{standalone:true})
 standalone.el.value='一般分頁的草稿'
@@ -157,7 +186,7 @@ await assert.rejects(changed.driver.fillAndSend(payload,true,()=>{
 }),/未傳送/)
 assert.equal(changed.summary().clicks,0)
 console.log('PASS automatic replacement of handwritten drafts, manual mode and concurrent edits protected')
-for(const id of ['chatgpt','gemini','claude','grok']){
+for(const id of ['chatgpt','gemini','claude','grok','deepseek']){
  let now=0,count=0,assigned=0
  const timers=new Map(), rows=[],messages=[]
  const setTimeout=(fn,ms)=>{timers.set(++count,{fn,due:now+ms});return count}

@@ -10,7 +10,6 @@
   <body>
     <div id="app" class="app-shell">
       <div id="floating-toolbar" class="floating-toolbar">
-        <button id="close-window" class="icon-btn window-dot window-dot-close" type="button" aria-label="縮小視窗" title="縮小視窗">×</button>
         <button id="toggle-window-size" class="icon-btn window-dot window-dot-minimize" type="button" aria-expanded="true" aria-label="縮小視窗" title="縮小視窗">−</button>
         <button id="toggle-fullscreen" class="icon-btn window-dot window-dot-fullscreen" type="button" aria-pressed="false" aria-label="全螢幕視窗" title="全螢幕視窗">⛶</button>
       </div>
@@ -92,14 +91,15 @@
                 <path d="M9.5 9.5h2.8c1.2 0 2.2-1 2.2-2.2v-.8" />
                 <path d="M9.5 9.5h2.8c1.2 0 2.2 1 2.2 2.2v5.8" />
               </svg>
-              <span>編排</span>
+              <span>編排任務</span>
             </button>
             <button id="toggle-people-drawer" class="btn drawer-summary" type="button" aria-expanded="false">成員 0</button>
             <span id="chat-status" class="status-pill">空</span>
-            <button id="restore-chat" class="btn" type="button" aria-label="恢復會話" title="恢復會話">
+            <button id="restore-chat" class="btn" type="button" title="重新連接目前對話中的智能體網頁">
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M3.5 10A8.6 8.6 0 1 1 4.1 15M3.5 4.5V10H9"/>
               </svg>
+              <span>重新連線</span>
             </button>
           </div>
         </header>
@@ -130,15 +130,14 @@
       <aside class="panel role-panel">
         <div class="panel-header">
           <div>
-            <h2>群聊成員</h2>
+            <h2 id="role-panel-title">群聊成員</h2>
             <p id="role-summary" class="tiny">0 個人員</p>
           </div>
-          <button id="open-gemini-login" class="icon-btn" type="button" aria-label="AI 站點登入">◇</button>
+          <button id="close-people-drawer" class="icon-btn" type="button" aria-label="收起" title="收起">›</button>
         </div>
         <div class="role-scroll">
           <div class="section-title">
-            <h3>本群智能體</h3>
-            <button id="close-people-drawer" class="btn" type="button">收起</button>
+            <h3 id="role-section-title">本群智能體</h3>
           </div>
           <div id="role-list" class="role-list"></div>
 
@@ -151,7 +150,11 @@
 
     </div>
     <div class="workspace-scrim" aria-hidden="true"></div>
-    <button id="window-launcher" class="launcher" type="button" aria-label="打開 Smart Team" hidden>⌁</button>
+    <button id="window-launcher" class="launcher" type="button" aria-label="打開 Smart Team" hidden>
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 19 5 5M5 16V5h11"/>
+      </svg>
+    </button>
 
     <dialog id="ot-settings" aria-labelledby="ot-settings-title">
       <form id="ot-settings-form">
@@ -165,11 +168,13 @@
           <option value="together">同時回覆</option>
           <option value="random">隨機順序回覆</option>
         </select>
-        <p>隨機順序會在每輪重新抽號。同號一起回答，後面的人能看到前面的回答。</p>
-        <label id="ot-extra-label"><input id="ot-extra" type="checkbox">補充回合</label>
-        <p>首輪結束後，每位參與者各有 50% 機率抽號補充一次。沒有新內容就閉言。</p>
+        <p>每輪先抽號。搶先 +2 的成員一起發言，其餘同級按抽號排序，同號一起回答。</p>
+        <label id="ot-poll-label"><input id="ot-poll" type="checkbox">輪前詢問順序</label>
+        <p>每輪每人多一次請求。可選搶先（+2、+1）、觀望（0）或延後（−1、−2）。優先度高的先說。</p>
+        <label id="ot-extra-label"><input id="ot-extra" type="checkbox">循環回合</label>
+        <p>每輪都可發言。整輪全員閉言或達到輪數上限時結束。插話會中斷舊輪。</p>
         <label id="ot-auto-label"><input id="ot-auto" type="checkbox" checked>自主交流</label>
-        <p>智能體可點名或廣播給同群其他成員，包括你未點名的人。可能增加請求，可隨時取消排隊。</p>
+        <p>智能體可在本輪點名、廣播、讓先或讓渡，包含你未點名的群內成員。這些操作可能增加請求。</p>
         <label>交流輪數上限（含首輪） <input type="number" min="2" max="10" id="ot-limit" value="5"></label>
         <p id="ot-save-error" role="alert" hidden></p>
         <div class="rename-actions">
@@ -246,6 +251,7 @@
           <button type="button" data-site="claude" data-name="Claude"><span>Claude</span><small>＋</small></button>
           <button type="button" data-site="gemini" data-name="Gemini"><span>Gemini</span><small>＋</small></button>
           <button type="button" data-site="grok" data-name="Grok"><span>Grok</span><small>＋</small></button>
+          <button type="button" data-site="deepseek" data-name="DeepSeek"><span>DeepSeek</span><small>＋</small></button>
         </div>
         <p id="share-note" class="tiny"></p>
       </section>

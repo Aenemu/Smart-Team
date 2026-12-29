@@ -7,9 +7,10 @@ function buildGroupPrompt(input) {
     const language = normalizeLanguage(input.language);
     const reference = input.reference ?? userMessage.references?.[0];
     const heading = userMessage.senderRoleId ? userMessage.senderName + " 發布的任務：" :
+        userMessage.senderName ? userMessage.senderName + (language==="en" ? " (user):" : "（使用者）：") :
         language === "en" ? "User latest message:" : "使用者最新訊息：";
     return joinSections([
-        buildIdentityPrompt(role, roles, includePersona, language),
+        input.chat?.directKey ? joinSections([language==="en" ? "Private conversation with "+role.name : "這是一對一私聊。你的名字是「"+role.name+"」。",includePersona!==false && role.systemPrompt || ""]) : buildIdentityPrompt(role, roles, includePersona, language),
         buildContextBlock(input, language),
         buildReferenceBlock(reference, language),
         heading + "\n" + userMessage.content,
@@ -37,13 +38,12 @@ function isCustomGpt(role) {
 
 function buildContextBlock(input, language) {
     const english = language === "en";
-    const heading = english ? "Since your last turn, the group chat has these new items:" : "上次回覆後，群聊裡有以下新內容：";
+    const heading = input.chat?.directKey ? (english ? "New messages:" : "新訊息：") : english ? "Since your last turn, the group chat has these new items:" : "上次回覆後，群聊裡有以下新內容：";
     const context = input.unsyncedContext;
     if (context) {
         const omitted = english ? "Some earlier context has been omitted." : "部分早期上下文已省略。";
-        const empty = english ? "Since your last turn, there is no new group-chat content to sync." : "上次回覆後，群聊裡沒有需要同步的新內容。";
         return joinSections([context.omittedEarlyContext ? omitted : undefined,
-            context.contextText ? heading + "\n" + context.contextText : empty]);
+            context.contextText ? heading + "\n" + context.contextText : undefined]);
     }
     if (!input.unsyncedMessages?.length) return "";
     const text = input.unsyncedMessages.map(item => formatContextMessage(item, language)).join("\n\n");

@@ -2,7 +2,7 @@ function registerTeamDiagnostics() {
   const dialog=document.getElementById('team-diagnostics')
   const list=document.getElementById('diagnostics-events')
   const names={chatgpt:'ChatGPT',claude:'Claude',gemini:'Gemini',grok:'Grok',external:'外部智能體',deepseek:'DeepSeek',other:'智能體'}
-  const labels={broadcast:'廣播排入',mention:'指定回覆排入',call:'接話排入',defer:'延後發言排入',supplement:'補充回合排入',sent:'已傳送',received:'已接收',error:'回傳失敗',stale:'略過過期回覆',fault:'操作故障',lookup:'備忘錄查閱',receipt:'操作回執送出',acknowledged:'回執已確認',interrupted:'等待中斷',duplicate:'略過重複任務',privateBlocked:'已攔截私人資料',quiet_main:'正常回合閉言',quiet_call:'指定接話閉言',quiet_defer:'延後發言閉言',quiet_supplement:'補充回合閉言',emptyReply:'擷取內容為空',mixedReceipt:'指令或回執混排',badSyntax:'指令語法錯誤',partialTag:'指令不完整'}
+  const labels={draftChanged:'輸入已變更，未上傳',fillFailed:'輸入未完整保留，未送出',poll:'輪前排序',offer:'確認讓先或讓渡',accept:'已接受',decline:'未接受',roundLimit:'已達輪數上限',roundError:'結束時有成員異常',roundSilent:'整輪全員閉言',broadcast:'廣播排入',mention:'指定回覆排入',call:'接話排入',defer:'延後發言排入',supplement:'補充回合排入',sent:'已傳送',received:'已接收',error:'回傳失敗',stale:'略過過期回覆',fault:'操作故障',lookup:'備忘錄查閱',receipt:'操作回執送出',acknowledged:'回執已確認',interrupted:'等待中斷',duplicate:'略過重複任務',privateBlocked:'已攔截私人資料',quiet_main:'正常回合閉言',quiet_call:'指定接話閉言',quiet_defer:'延後發言閉言',quiet_supplement:'補充回合閉言',emptyReply:'擷取內容為空',mixedReceipt:'指令或回執混排',badSyntax:'指令語法錯誤',partialTag:'指令不完整'}
   const hint=document.getElementById('diagnostics-hint')
   const clearButton=document.getElementById('diagnostics-clear')
   const faultsButton=document.getElementById('diagnostics-faults')

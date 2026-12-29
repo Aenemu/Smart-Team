@@ -57,6 +57,8 @@
         "createSitePromptDeliveryLimiter": "createSitePromptDeliveryLimiter"
       }
     },
+    "src/group/reportFiles.js",
+    "src/background/reports.js",
     "src/background/controlHandlers.js",
     "src/background/controlClient.js",
     "src/background/imageAttachments.js",
@@ -149,6 +151,7 @@
     },
     "src/teamPage/messageViewport.js",
     "src/teamPage/historyView.js",
+    "src/group/reportFiles.js",
     "src/teamPage/messagesView.js",
     "src/teamPage/memberPicker.js",
     "src/teamPage/orchestrationPresets.js",
@@ -177,6 +180,7 @@
         "agentControlStatusText": "agentControlStatusText"
       }
     },
+    "src/teamPage/studio.js",
     "src/teamPage/index.js",
     "src/teamPage/replyOrderUI.js",
     "src/teamPage/startup.js",

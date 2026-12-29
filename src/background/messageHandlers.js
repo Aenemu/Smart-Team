@@ -24,11 +24,11 @@ function createMessageHandlers(deps) {
                             return reply?.sourceMessageId===old.id&&(reply.status==='error'||
                                 (reply.status==='received'&&!reply.content?.trim()&&!reply.attachments?.length));
                         });
-                    if(failed&&E.otWave?.messageId!==old.id)throw Error('原任務有失敗或空白回覆，未重送。請核對原始視窗，再對失敗成員使用「重新回覆」。');
+                    if((old.interrupted||failed)&&E.otWave?.messageId!==old.id)throw Error('原任務有失敗或空白回覆，未重送。請核對原始視窗，再對失敗成員使用「重新回覆」。');
                     return {duplicate:true,message:old};
                 }
             }
-            if (E.otWave) throw Error('本輪抽號回覆尚未結束，請稍後再傳送。');
+            if (E.otWave && !h.interrupt) throw Error('本輪抽號回覆尚未結束，請稍後再傳送。');
             const A = getChatRoles(I, E), U = parseGroupMentions(m, A, {
                 ...roleMentionLabelOptionsFromSettings(I.settings),
                 defaultTarget: defaultMentionTargetForMessage(m, E)
@@ -46,6 +46,7 @@ function createMessageHandlers(deps) {
                 chatId: E.id,
                 targetRoleIds: F
             });
+            const interrupted = h.interrupt && F.length ? interruptRound(I,E,_) : [];
             const N = F.map((P)=>I.rolesById[P]).filter((P)=>!!P), q = N.filter((P)=>rr(P) ? !bf(I, P) : !isRoleDeliverable(P, deps.runtimeFrames.getByRole(E.id, P.id), _)), J = N.filter((P)=>!q.includes(P));
             if (q.length > 0 && J.length === 0) throw deps.log.warn("message-send:unavailable-targets", {
                 chatId: E.id,
@@ -71,16 +72,18 @@ function createMessageHandlers(deps) {
                 deliverableTargetIds: J.map((P)=>P.id)
             });
             for (const P of J)recoverDeliverableRoleStatus(P, _, deps.log);
+            const authorName = (!E.directKey && E.myName) || I.settings.personalName;
             const B = resolveReference(I, E, h.reference ?? (Array.isArray(h.references) ? h.references[0] : void 0), deps.newId), ae = {
                 id: deps.newId("msg"),
                 chatId: E.id,
                 seq: E.nextMessageSeq,
                 type: "user",
                 ...(requestId ? {requestId}:{}),
+                ...(h.stTask===true ? {stTask:true,stCliRead:true}:{}),
                 ...otAuthor ? {
                     senderRoleId: otAuthor.id,
                     senderName: otAuthor.name
-                } : {},
+                } : authorName ? {senderName:authorName} : {},
                 content: U.content,
                 targetRoleIds: F,
                 mentionedRoleIds: U.mentionedRoleIds,
@@ -135,7 +138,7 @@ function createMessageHandlers(deps) {
             }
             return {
                 message: ae,
-                deliveries: ye,
+                interrupted, deliveries: ye,
                 externalDeliveries: me
             };
         });
@@ -159,7 +162,9 @@ function createMessageHandlers(deps) {
                         contentLength: I.prompt.length
                     }))
             ]
-        }), await deps.broadcastStoreUpdated(k), await Promise.all([
+        }), await deps.broadcastStoreUpdated(k);
+        await stopInterrupted(deps,externalRuns,y,x.interrupted);
+        await Promise.all([
             sendPromptDeliveries(deps, y, x.message.id, x.deliveries),
             ...x.externalDeliveries.map((plan)=>sendExternalModelDelivery(deps, externalClient, externalRuns, plan))
         ]);
@@ -532,7 +537,7 @@ function createMessageHandlers(deps) {
                 });
                 let F;
                 try {
-                    F = await mutateStore((J)=>{
+                    F = await mutateStore(async (J)=>{
                         var me;
                         const B = requireStoredChat(J, m.chatId), ae = requireRole(J, B.id, m.roleId), Y = Qr(J, B, ae, T, I);
                         if (Y || (ae.stPending && !I)) return {
@@ -549,7 +554,15 @@ function createMessageHandlers(deps) {
                             delete ae.stPending;
                             return {...otFinishQuiet(deps,J,B,ae,T,E),feedback,noteOp,discardImages:true};
                         }
-                        const noteQuery=!k.length && !J.messagesById[T]?.orchestrationRunId && !J.messagesById[T]?.orchestrationKind && stReadRequest(h.content);
+                        if(J.messagesById[T]?.cancelledPoll || scheduleControl(B.otWave?.messageId===T?B.otWave:null,ae,_)){
+                            updateConversation(ae,Te(h.conversationUrl),Te(h.conversationId))
+                            stConfirm(ae,I)
+                            return {...otFinishQuiet(deps,J,B,ae,T,E),discardImages:true,timing:true}
+                        }
+                        const fileMeta={chatId:B.id,sourceMessageId:T,id:A,roleId:ae.id};
+                        const rawText=typeof h.content==="string"?h.content.trimEnd():_;
+                        const safeText=J.messagesById[T]?.stTask?await stCollectReport(J,ae,fileMeta,rawText,!!ae.stPending?.read):rawText;
+                        const noteQuery=!fileMeta.stFile&&!k.length && !J.messagesById[T]?.orchestrationRunId && !J.messagesById[T]?.orchestrationKind && stReadRequest(safeText);
                         if ((ae.stPending?.read || noteQuery || stMemoLine(_).note) && !isPrivateFrame(deps,ae,B,h,y))
                             return {ignored:true,reason:'note-source-mismatch'};
                         updateConversation(ae, Te(h.conversationUrl), Te(h.conversationId));
@@ -557,10 +570,11 @@ function createMessageHandlers(deps) {
                         if(noteQuery?.body)noteQuery.body=publicNoteText(J,ae,noteQuery.body,afterRead);
                         const readPlan=noteQuery && prepareNoteRead(deps,J,B,ae,h,y,noteQuery);
                         if (readPlan?.ignored || (readPlan && !noteQuery.body)) return readPlan;
+                        if(readPlan && noteQuery.body && B.otWave?.messageId===T)B.otWave.spoke=true;
                         const priorId=ae.stPending?.publicReplyId;
                         const priorBody=priorId && J.messagesById[priorId]?.content;
                         if (!readPlan) stConfirm(ae, ae.replyAttemptId);
-                        const stBody = noteQuery ? noteQuery.body : stReply(J, B, ae, T, typeof h.content==="string"?h.content.trimEnd():_, k.length > 0, !!priorId,afterRead);
+                        const stBody = noteQuery ? noteQuery.body : stReply(J, B, ae, T, safeText, k.length > 0, !!priorId,afterRead);
                         const silent = !k.length && (!stBody.trim() || (priorBody && stBody.trim()===priorBody.trim()) || stBody.trim() === "<ST_QUIET>" || otQuietMatch(stBody, ae.replyAttemptId));
                         if (silent) {
                             const lookup = prepareNoteReceipt(deps,J,B,ae,T);
@@ -572,6 +586,7 @@ function createMessageHandlers(deps) {
                             seq: B.nextMessageSeq,
                             type: "assistant",
                             content: stBody,
+                            ...(fileMeta.stFile?{stFile:fileMeta.stFile}:{}),
                             contentFormat: x,
                             ...U != null && U.length ? {
                                 attachments: U
@@ -612,9 +627,10 @@ function createMessageHandlers(deps) {
                     return sent;
                 }
                 if (N.discardImages) await ca(deps,U,"private-reply:discard-images");
-                if (N.discardImages && !N.feedback) logTeamEvent(K.rolesById[m.roleId],"acknowledged");
+                if (N.discardImages && !N.feedback && !N.timing) logTeamEvent(K.rolesById[m.roleId],"acknowledged");
                 if (N.feedback) await showNoteFault(deps,K.rolesById[m.roleId],N.feedback,N.noteOp);
                 if (N.quiet) {
+                    await deps.promptDeliveryLimiter?.complete(m.chatId,T,m.roleId);
                     const store = await Sf(deps, {
                         chatId: m.chatId,
                         roleId: m.roleId,
@@ -675,6 +691,7 @@ function createMessageHandlers(deps) {
                         const N = requireStoredChat(K, m.chatId), q = requireRole(K, N.id, m.roleId), J = K.messagesById[_];
                         if (!isAssistantMessageForRole(J, N, q)) throw new Error("該回覆不屬於這個人員");
                         const B = readyAttachmentIds(J.attachments);
+                        if(J.stFile||K.messagesById[J.sourceMessageId]?.stTask)throw Error("任務回覆不允許從原始頁面覆蓋，請重新回覆。");
                         const safeText=publicNoteText(K,q,stVisible(k));
                         if(!safeText && !E.length)throw Error("未找到可公開的回覆，已保留原訊息。");
                         return updateConversation(q, Te(h.conversationUrl), Te(h.conversationId)), J.content = safeText, J.contentFormat = T, J.attachments = E.length > 0 ? E : void 0, J.status = "received", N.updatedAt = I, {
@@ -718,10 +735,27 @@ function createMessageHandlers(deps) {
                     if ((K.stPending && (!x||!k)) || (k && k!==K.lastPromptMessageId) || (x && x!==K.replyAttemptId)) return "stale";
                     if (K.stPending?.feedback || K.stPending?.read) {
                         if (!k || !x || !isPrivateFrame(deps,K,F,h,y)) return "stale";
+                        if (composerFailure(_)&&!Qr(U,F,K,k,x)) {
+                            finishComposerFailure(deps,U,F,K,k,_,I)
+                            return {composer:true}
+                        }
                         const noteOp=K.stPending.noteOp;
                         delete K.stPending;
                         otFinishQuiet(deps,U,F,K,k,I);
                         return {private:true,noteOp};
+                    }
+                    if (k && x && composerFailure(_) && !Qr(U,F,K,k,x)) {
+                        finishComposerFailure(deps,U,F,K,k,_,I)
+                        return {composer:true}
+                    }
+                    if (k && F.otWave?.messageId===k && (F.otWave.activePoll || F.otWave.groups[F.otWave.index]?.offer)) {
+                        delete K.stPending;
+                        K.status="ready"; K.updatedAt=I;
+                        delete K.lastPromptMessageId; delete K.replyAttemptId;
+                        const source=U.messagesById[k];
+                        source.deliveryStatus[K.id]='error';
+                        refreshDeliveryStatus(source);
+                        return;
                     }
                     if (K.status = "error", K.updatedAt = I, (!k || K.lastPromptMessageId === k) && delete K.lastPromptMessageId, (!x || K.replyAttemptId === x) && delete K.replyAttemptId, k) {
                         const q = U.messagesById[k];
@@ -730,6 +764,11 @@ function createMessageHandlers(deps) {
                     F.status = deps.getChatStatusFromRoles(U, F), F.updatedAt = K.updatedAt;
                 });
                 if (state==="stale") return {ok:true,ignored:true,store:E};
+                if (state?.composer) {
+                    await deps.promptDeliveryLimiter?.complete(m.chatId,k,m.roleId)
+                    await deps.broadcastStoreUpdated(E)
+                    return {ok:true,store:E}
+                }
                 if (state?.private) {
                     await showNoteFault(deps,E.rolesById[m.roleId],"FAILED",state.noteOp);
                     await deps.promptDeliveryLimiter?.complete(m.chatId,k,m.roleId);
@@ -805,6 +844,33 @@ function updateConversation(e, t, r) {
 function isMeaningfulConversationId(e) {
     return !!(e && e !== "__default__");
 }
+// Both the content error event and the sender rejection can arrive first.
+// Consume the active attempt once. Do not create an assistant reply or forward draft text.
+function composerFailure(reason){
+    if(typeof reason!=='string')return
+    if(reason.endsWith('輸入內容已變更，未傳送。'))return 'changed'
+    if(reason.endsWith('網頁沒有完整保留輸入文字，未傳送。請點 ↗ 檢查草稿。'))return 'incomplete'
+}
+function finishComposerFailure(deps,db,chat,role,id,reason,now){
+    const message=db.messagesById[id]
+    const kind=composerFailure(reason)
+    if(kind==='incomplete'){
+        const anchor=chat.messageIds.findLast(mid=>db.messagesById[mid]?.type==='user'||db.messagesById[mid]?.status==='received')||id
+        const notes=chat.stLocalNotices??=[]
+        notes.push({anchor,name:role.name,round:chat.otWave?.round})
+        if(notes.length>60)notes.splice(0,notes.length-60)
+    }
+    role.stUploadMissed=true
+    delete role.stPending
+    delete role.lastPromptMessageId
+    delete role.replyAttemptId
+    role.status='ready'
+    role.updatedAt=chat.updatedAt=now
+    message.deliveryStatus[role.id]='error'
+    refreshDeliveryStatus(message)
+    chat.status=deps.getChatStatusFromRoles(db,chat)
+    logTeamEvent(role,kind==='changed'?'draftChanged':'fillFailed')
+}
 async function Pf(deps, t, r, n, o, attempt) {
     deps.log.warn("delivery:error", {
         chatId: t,
@@ -815,12 +881,17 @@ async function Pf(deps, t, r, n, o, attempt) {
     const { store: a,result:stale } = await mutateStore((s)=>{
         const i = requireStoredChat(s, t), c = requireRole(s, i.id, r);
         if(attempt && (c.replyAttemptId!==attempt || Qr(s,i,c,n,attempt)))return true;
+        if(attempt && !rr(c) && composerFailure(o)){
+            finishComposerFailure(deps,s,i,c,n,o,deps.now())
+            return 'composer'
+        }
         c.status = "error", c.updatedAt = deps.now(), c.lastPromptMessageId === n && delete c.lastPromptMessageId, delete c.replyAttemptId;
         const l = s.messagesById[n];
         const partial=rr(c)&&findPendingAssistantAfterPrompt(s,i,c,n);
         if(partial){partial.status="error";partial.content||="外部智能體未能完成回覆。"}
         l != null && l.deliveryStatus && (l.deliveryStatus[r] = "error", refreshDeliveryStatus(l)), i.status = deps.getChatStatusFromRoles(s, i), i.updatedAt = c.updatedAt;
     });
+    if(stale==='composer')return deps.broadcastStoreUpdated(a)
     if(!stale)await deps.broadcastStoreUpdated(a), await deps.sendError(o);
 }
 function refreshDeliveryStatus(message) {
@@ -841,7 +912,7 @@ function hasAssistantReplyAfterPrompt(store, chat, role, promptMessageId) {
     if (o < 0) return !1;
     for(let a = o + 1; a < chat.messageIds.length; a += 1){
         const s = store.messagesById[chat.messageIds[a]];
-        if (chat.otWave?.second && chat.otWave.messageId === promptMessageId && s?.seq < chat.otWave.startSeq) continue;
+        if (chat.otWave?.messageId === promptMessageId && s?.seq < (chat.otWave.attemptSeq?.[role.id] ?? chat.otWave.startSeq)) continue;
         if (isAssistantMessageForRole(s, chat, role) && (s.status === "received" || s.content.trim())) return !0;
     }
     return !1;
@@ -859,7 +930,7 @@ async function sendPromptDeliveries(e, t, r, n) {
     await Promise.all(n.map((o)=>enqueuePromptDelivery(e, t, r, o)));
 }
 async function enqueuePromptDelivery(deps, t, r, delivery) {
-    const o = ()=>sendPromptDelivery(deps, t, r, delivery);
+    const o = async ()=>await isPromptDeliveryStillActive(t,delivery.roleId,r,delivery.message.replyAttemptId) && sendPromptDelivery(deps,t,r,delivery);
     if (!deps.promptDeliveryLimiter) {
         await o();
         return;
@@ -1037,7 +1108,7 @@ async function updateExternalAssistantContent(deps, delivery, replyMessageId, n)
             reason: u
         };
         const p = i.messagesById[replyMessageId];
-        return isAssistantMessageForRole(p, c, l) ? (p.content = stNote(i,l).text ? "" : publicNoteText(i,l,stVisible(n)), p.status = "pending", l.updatedAt = o, c.updatedAt = o, {
+        return isAssistantMessageForRole(p, c, l) ? (p.content = i.messagesById[delivery.messageId]?.stTask || stNote(i,l).text || c.otWave?.activePoll || c.otWave?.groups[c.otWave.index]?.offer ? "" : publicNoteText(i,l,stVisible(n)), p.status = "pending", l.updatedAt = o, c.updatedAt = o, {
             ignored: !1
         }) : {
             ignored: !0,
@@ -1053,7 +1124,7 @@ async function updateExternalAssistantContent(deps, delivery, replyMessageId, n)
     };
 }
 async function finishExternalAssistantReply(deps, delivery, replyMessageId, n) {
-    const o = deps.now(), { store: a, result: s } = await mutateStore((i)=>{
+    const o = deps.now(), { store: a, result: s } = await mutateStore(async (i)=>{
         var v;
         const c = requireStoredChat(i, delivery.chatId), l = requireRole(i, c.id, delivery.roleId), u = Qr(i, c, l, delivery.messageId, delivery.replyAttemptId);
         if (u) return {
@@ -1066,6 +1137,7 @@ async function finishExternalAssistantReply(deps, delivery, replyMessageId, n) {
             reason: "reply-message-not-found"
         };
         stConfirm(l,delivery.replyAttemptId);
+        if(i.messagesById[delivery.messageId]?.stTask && !c.otWave?.activePoll && !c.otWave?.groups?.[c.otWave.index]?.offer)n=await stCollectReport(i,l,p,n);
         n = stReply(i, c, l, delivery.messageId, n);
         const noteResult=takeNoteResult(l);
         if (n.trim() === "<ST_QUIET>" || otQuietMatch(n, delivery.replyAttemptId)) {
@@ -1086,8 +1158,9 @@ async function markExternalAssistantStopped(deps, delivery, replyMessageId, n) {
     const o = deps.now(), { store: a } = await mutateStore((s)=>{
         var w;
         const i = requireStoredChat(s, delivery.chatId), c = requireRole(s, i.id, delivery.roleId), l = s.messagesById[replyMessageId], u = !!n.trim(), p = isAssistantMessageForRole(l, i, c) && l.status !== "pending";
-        isAssistantMessageForRole(l, i, c) && !p && (l.content = publicNoteText(s,c,stVisible(n)), l.status = u ? "received" : "error");
+        isAssistantMessageForRole(l, i, c) && !p && (l.content = s.messagesById[delivery.messageId]?.stTask?"":publicNoteText(s,c,stVisible(n)), l.status = u ? "received" : "error");
         const d = s.messagesById[delivery.messageId];
+        if(d?.interrupted || c.replyAttemptId!==delivery.replyAttemptId)return;
         (w = d == null ? void 0 : d.deliveryStatus) != null && w[c.id] && !p && (d.deliveryStatus[c.id] = u ? "received" : "error", refreshDeliveryStatus(d));
         const v = c.lastPromptMessageId === delivery.messageId;
         v && (c.status = "stopped", u && delete c.lastPromptMessageId), u && v && delete c.replyAttemptId, c.updatedAt = o, i.status = deps.getChatStatusFromRoles(s, i), i.updatedAt = o;
@@ -1300,7 +1373,7 @@ function resolveReference(store, chat, raw, newId) {
             messageId: s.id,
             roleId: s.roleId,
             roleName: s.roleName,
-            contentSnapshot: s.content
+            contentSnapshot: s.stTask ? '【任務】' : s.stFile ? (s.stFile.format==='md'?'【MD】':'【TXT】') : s.content
         };
     }
     const a = Te(raw.contentSnapshot);

@@ -45,6 +45,7 @@ export interface OpenTeamViewState {
 }
 
 export interface OpenTeamSettings {
+  personalName?: string
   defaultMode: RoomMode
   maxContextChars: number
   defaultChatSite: ChatSite
@@ -204,6 +205,7 @@ export interface OrchestrationRun {
 }
 
 export interface GroupChat {
+  myName?: string
   otWave?: unknown
   id: string
   name: string

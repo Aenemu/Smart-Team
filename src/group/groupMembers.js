@@ -15,6 +15,7 @@ function buildGroupRole(store, chat, input, existingRoles, now) {
     const template = input.templateId ? getRoleTemplateById(store, input.templateId) : undefined;
     if (input.templateId && !template) throw new Error("找不到人員庫人員：" + input.templateId);
     const name = assertValidRoleName(input.name ?? template?.name ?? "");
+    if (chat.myName?.toLowerCase() === name.toLowerCase()) throw Error("這是你的群暱稱，請改用其他名稱");
     const agent = resolveAgent(store, input.modelSource ?? template?.defaultModelSource,
         input.chatSite ?? template?.defaultChatSite, input.externalModelId ?? template?.defaultExternalModelId);
     assertUniqueRoleModelIdentity(name, agent.modelSource, agent.chatSite, agent.externalModelId,
@@ -44,6 +45,7 @@ function addGroupMembers(store, chatId, inputs, idFactory, now) {
     if (!inputs.length) throw new Error("添加人員列表不能為空");
     const chat = store.chatsById[chatId];
     if (!chat) throw new Error("找不到群聊：" + chatId);
+    if (chat.directKey && (chat.roleIds.length || inputs.length !== 1)) throw Error("私聊僅限一位聯絡人");
     const members = getChatRoles(store, chat);
     const pending = inputs.map(input => {
         const role = buildGroupRole(store, chat, input, members, now);
@@ -102,6 +104,7 @@ function updateGroupRole(store, roleId, patch, now) {
     const chat = store.chatsById[role.chatId];
     if (!chat) throw new Error("找不到群聊：" + role.chatId);
     const name = patch.name === undefined ? role.name : assertValidRoleName(patch.name);
+    if (chat.myName?.toLowerCase() === name.toLowerCase()) throw Error("這是你的群暱稱，請改用其他名稱");
     const agent = resolveAgent(store, patch.modelSource ?? role.modelSource,
         patch.chatSite ?? role.chatSite, patch.externalModelId ?? role.externalModelId);
     const changeAgent = patch.modelSource !== undefined || patch.chatSite !== undefined || patch.externalModelId !== undefined;
@@ -130,6 +133,8 @@ function updateGroupRole(store, roleId, patch, now) {
     }
     if (patch.avatarColor !== undefined) setRoleField(next, "avatarColor", patch.avatarColor.trim());
     for (const key of Object.keys(role)) if (!Object.hasOwn(next, key)) delete role[key];
+    if (chat.directKey && (role.modelSource!==agent.modelSource || role.chatSite!==agent.chatSite || role.externalModelId!==agent.externalModelId)) throw Error("無法更換私聊聯絡人");
+    if (chat.directKey) chat.name = name;
     Object.assign(role, next);
     chat.updatedAt = now;
     return role;
@@ -139,6 +144,7 @@ function deleteGroupRole(store, roleId, now) {
     const role = store.rolesById[roleId];
     if (!role) return;
     const chat = store.chatsById[role.chatId];
+    if (chat?.directKey) throw Error("請直接刪除私聊");
     if (chat) {
         chat.roleIds = chat.roleIds.filter(id => id !== roleId);
         chat.updatedAt = now;

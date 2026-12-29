@@ -22,20 +22,21 @@ export interface RoleMentionLabelOptions {
 }
 
 export interface ParseGroupMentionsOptions extends RoleMentionLabelOptions {
-  defaultTarget?: 'all' | 'none'
+  defaultTarget?: 'all' | 'none' | 'direct'
 }
 
-export function defaultMentionTargetForMessage(raw: string, chat: Pick<GroupChat, 'mode' | 'requireManualMention'>): 'all' | 'none' {
-  void chat
-  if (raw.includes('@')) return 'none'
+export function defaultMentionTargetForMessage(raw: string, chat: Pick<GroupChat, 'mode' | 'requireManualMention'>): 'all' | 'none' | 'direct' {
+  if ((chat as any)?.directKey) return 'direct'
+  if (/[@＠]/.test(raw)) return 'none'
   return 'all'
 }
 
 export function parseGroupMentions(raw: string, roles: GroupRole[], options: ParseGroupMentionsOptions = {}): ParsedGroupMention {
-  const trimmed = raw.trim()
+  const trimmed = raw.trim().replace(/＠/g, '@')
   if (!trimmed) return { ok: false, error: '訊息內容不能為空' }
 
   const allRoleIds = roles.map(role => role.id)
+  if (options.defaultTarget === 'direct') return {ok:true, content:raw.trim(), targetRoleIds:allRoleIds, mentionedRoleIds:[]}
   if (!trimmed.includes('@')) {
     return { ok: true, content: trimmed, targetRoleIds: defaultTargetRoleIds(allRoleIds, options), mentionedRoleIds: [] }
   }
@@ -83,11 +84,12 @@ export function parseGroupMentions(raw: string, roles: GroupRole[], options: Par
   }
 
   const parsedContent = compactContent(content)
-  if (!parsedContent) return { ok: false, error: '訊息內容不能為空' }
+  if (!targetsAll && !targetRoleIds.size && !orchestrationTarget && options.defaultTarget === 'none') return { ok:false, error:'請在 @ 後選擇群內智能體或所有人' }
+  if (!parsedContent && !targetsAll && !targetRoleIds.size) return { ok: false, error: '訊息內容不能為空' }
 
   return {
     ok: true,
-    content: parsedContent,
+    content: parsedContent || trimmed,
     targetRoleIds: targetsAll ? allRoleIds : targetRoleIds.size > 0 ? [...targetRoleIds] : defaultTargetRoleIds(allRoleIds, options),
     mentionedRoleIds: [...targetRoleIds],
     ...(targetsAll ? { mentionsAll: true as const } : {}),
@@ -123,9 +125,9 @@ function siteLabel(site: GroupRole['chatSite']): string {
 }
 
 function mentionMatches(raw: string, atIndex: number, target: string): boolean {
-  if (!raw.startsWith(`@${target}`, atIndex)) return false
+  if (!target || raw.slice(atIndex + 1, atIndex + 1 + target.length).toLowerCase() !== target.toLowerCase()) return false
   const next = raw[atIndex + target.length + 1]
-  return next === undefined || isMentionBoundary(next)
+  return next === undefined || isMentionBoundary(next) || /[\u3400-\u9fff]/.test(next)
 }
 
 function readOrchestrationMention(raw: string, atIndex: number): { target: OrchestrationMentionTarget; nextIndex: number } | undefined {

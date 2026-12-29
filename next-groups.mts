@@ -133,14 +133,17 @@ for(const [area,sites] of [['A',['chatgpt','claude','grok']],['B',['gemini']],['
  chat.nextMessageSeq=5
 }
 store.chatsById['chat-1'].requireManualMention=true
+store.chatsById['chat-1'].pollOrder=false
 if(process.argv.includes('--mio')){
  const c=store.chatsById['chat-1']
+ if(globalThis.testReportTask)store.settings.agentControlEnabled=true
  c.name='群聊'
  c.roleIds=names.slice(0,3)
  delete store.rolesById.Grok
  store.rolesById.ChatGPT.name='主持人'
  const test=await setupBackground(store)
  for(const [i,roleId] of c.roleIds.entries())await test.invoke({type:'TEAM_FRAME_ROLE_READY',chatId:c.id,roleId},{tab:{id:101+i},frameId:i+1,url:urls[i]})
+ if(globalThis.testReportTask){await globalThis.testReportTask(test,c,names,urls,promptCalls);process.exit(0)}
  const send=publisherId=>test.invoke({type:'GROUP_MESSAGE_SEND',chatId:c.id,raw:'@所有人 測試任務',publisherId})
  assert.equal((await send('outside')).ok,false)
  const out=await send('ChatGPT')
@@ -190,7 +193,8 @@ async function send(raw,roleIds,check){
 await send('預設傳送',names,()=>{})
 await send('請 @Claude 看看',['Claude'],()=>{})
 await send('一起討論 @Gemini、@ChatGPT。',['Gemini','ChatGPT'],()=>{})
-await send('我想請 @未知成員 回答',[],()=>{})
+assert.equal((await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',raw:'我想請 @未知成員 回答'})).ok,false)
+await send('＠claude請回答',['Claude'],()=>{})
 await send('恢復全員',names,()=>{})
 console.log('PASS old manual group now broadcasts, inline mentions only affect this turn')
 await send('@all offline-test',names,msg=>{
@@ -295,7 +299,7 @@ assert.equal(!!initial.chatsById['chat-1'].supplementReplies,false)
 console.log('PASS new chat defaults, saved opt-out and existing settings')
 assert.equal(created.chat.name,'测试保留用户原文')
 console.log('PASS only collaborative chats are created and user-entered text is unchanged')
-const mode=async random=>{const result=await invoke('OT_SET_ORDER',{chatId:'chat-1',random});assert.ok(result.ok,result.error)}
+const mode=async random=>{const result=await invoke('OT_SET_ORDER',{chatId:'chat-1',poll:false,random});assert.ok(result.ok,result.error)}
 await mode(true)
 const orderStart=promptCalls(h.tabsSendMessage).length
 const dispatched=()=>promptCalls(h.tabsSendMessage).slice(orderStart).map(x=>x[1])
@@ -319,8 +323,13 @@ async function finish(msg,content){
 await finish(dispatched()[1],'第一批的回答-12345')
 assert.equal(dispatched().length,2)
 assert.ok(!dispatched()[0].content.includes('第一批的回答-12345'))
+const pauseOrder=pause=>invoke('OT_SET_ORDER',{chatId:'chat-1',waveId:ordered.store.chatsById['chat-1'].otWave.messageId,pause})
+assert.ok((await pauseOrder(true)).ok)
 await finish(dispatched()[0],'<ST_QUIET>')
+assert.equal(dispatched().length,2)
+assert.ok((await pauseOrder(false)).ok)
 assert.equal(dispatched().length,3)
+console.log('PASS pause holds next batch until resume')
 assert.equal(dispatched()[2].roleId,'Grok')
 assert.ok(dispatched()[2].content.includes('第一批的回答-12345'))
 assert.equal((await finish(dispatched()[0],'late')).ignored,true)
@@ -341,48 +350,33 @@ const main=await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',raw:'@all 補充�
 assert.equal(extras().length,4)
 for(const msg of extras().slice(0,3))await finish(msg,'主答'+msg.roleId)
 assert.equal(extras().length,4)
-const secondDraw=[.1,.5,.49,.2,.75,0,0]
-try{
- Math.random=()=>secondDraw.shift()??.99
- await finish(extras()[3],'主答Grok')
-}finally{Math.random=random}
-assert.deepEqual(extras().slice(4).map(m=>m.roleId),['Gemini','Grok'])
-for(const msg of extras().slice(4)){
- assert.ok(msg.content.includes('<ST_SUPPLEMENT>')&&names.every(id=>msg.content.includes('主答'+id)===(id!==msg.roleId)),msg.content)
- assert.doesNotMatch(msg.content,/群聊成員|你的身分|補充測試|現在是補充回合|OTQUIET|閉言|使用者最新訊息/)
- assert.notEqual(msg.replyAttemptId,extras().find(m=>m.roleId===msg.roleId).replyAttemptId)
-}
+await finish(extras()[3],'主答Grok')
+assert.equal(extras().length,8)
 assert.equal((await finish(extras()[2],'late')).ignored,true)
-await finish(extras()[4],'額外觀點')
-assert.equal(extras().length,6)
-await finish(extras()[5],'<ST_QUIET>')
-assert.equal(extras().length,7)
-assert.equal(extras()[6].roleId,'ChatGPT')
-assert.ok(extras()[6].content.includes('額外觀點'))
-assert.doesNotMatch(extras()[6].content,/本對話規則|群聊成員|補充測試|主答ChatGPT|OTQUIET|使用者最新訊息/)
-const endExtra=await finish(extras()[6],'<ST_QUIET>')
-assert.ok(!endExtra.store.chatsById['chat-1'].otWave)
-assert.equal(Object.values(endExtra.store.messagesById).filter(m=>m.sourceMessageId===main.message.id).length,5)
-assert.equal(extras().length,7)
+for(const msg of extras().slice(4)){
+ assert.ok(msg.content.includes('第 2/5 輪'))
+ assert.ok(!msg.content.includes('<ST_SUPPLEMENT>'))
+ assert.notEqual(msg.replyAttemptId,extras().find(m=>m.roleId===msg.roleId).replyAttemptId)
+ const done=await finish(msg,'<ST_QUIET>')
+ if(msg===extras().at(-1))assert.equal(done.store.messagesById[main.message.id].roundEnd,'quiet')
+}
+assert.equal(extras().length,8)
 await mode(true)
-try{
- Math.random=()=>.5
- const only=await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',raw:'@Claude 不補充'})
- const ended=await finish(extras().at(-1),'only')
- assert.equal(extras().length,8)
- assert.ok(!ended.store.chatsById['chat-1'].otWave)
-}finally{Math.random=random}
+const only=await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',raw:'@Claude 單人閉言'})
+const ended=await finish(extras().at(-1),'<ST_QUIET>')
+assert.equal(extras().length,9)
+assert.ok(!ended.store.chatsById['chat-1'].otWave)
 const cancelDraw=[0,.4,.6,.99]
 try{
  Math.random=()=>cancelDraw.shift()??.1
  const batch=await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',raw:'@all 取消排隊'})
- assert.equal(extras().length,9)
+ assert.equal(extras().length,10)
  await invoke('OT_SET_ORDER',{chatId:'chat-1',cancelId:batch.message.id})
  await finish(extras().at(-1),'取消後保留本批回答')
- assert.equal(extras().length,9)
+ assert.equal(extras().length,10)
 }finally{Math.random=random}
 await invoke('OT_SET_ORDER',{chatId:'chat-1',supplement:false,random:false})
-console.log('PASS optional follow-up, independent 50 percent, ties, nobody drawn, silent follow-ups, stale main reply, no recursion')
+console.log('PASS full equal rounds, silence, stale replies, cancellation')
 await invoke('OT_SET_ORDER',{chatId:'chat-1',random:true,auto:true,limit:2})
 const offset=promptCalls(h.tabsSendMessage).length
 const turns=()=>promptCalls(h.tabsSendMessage).slice(offset).map(c=>c[1])
@@ -395,7 +389,7 @@ try{
 assert.deepEqual(turns().map(m=>m.roleId),['ChatGPT'])
 assert.ok(turns()[0].content.includes('<ST_SEND:ALL>'))
 assert.doesNotMatch(turns()[0].content,/<ST:/)
-for(const tag of ['QUIET','DEFER','SUPPLEMENT','MEMO:ADD:','MEMO:SET:','MEMO:CLEAR','MEMO:UNDO'])assert.ok(turns()[0].content.includes('<ST_'+tag),tag)
+for(const tag of ['QUIET','DEFER','FIRST:','MEMO:ADD:','MEMO:SET:','MEMO:CLEAR','MEMO:UNDO'])assert.ok(turns()[0].content.includes('<ST_'+tag),tag)
 await finish(turns()[0],'提問甲\n<ST_SEND:Gemini>')
 assert.equal(turns()[1]?.roleId,'Gemini')
 assert.ok(turns()[1].content.includes('提問甲'))
@@ -407,7 +401,7 @@ await finish(turns()[3],'<ST_QUIET>')
 assert.equal(turns()[4]?.roleId,'ChatGPT')
 assert.ok(turns()[4].content.includes('提問乙')&&turns()[4].content.includes('提問丙'),turns()[4].content)
 assert.ok(!turns()[4].content.includes('本對話規則'),turns()[4].content)
-const finalAuto=await finish(turns()[4],'已收到\n<ST_SEND:ALL>')
+const finalAuto=await finish(turns()[4],'已收到')
 assert.equal(turns().length,5)
 assert.ok(!finalAuto.store.chatsById['chat-1'].otWave)
 assert.ok(!JSON.stringify(finalAuto.store.messagesById).includes('<ST_SEND:'))
@@ -430,14 +424,14 @@ try{
 assert.equal(cycle()[4].roleId,'Gemini')
 assert.ok(cycle()[4].content.includes('ChatGPT @Gemini')&&cycle()[4].content.includes('Claude @Gemini'))
 assert.ok(!cycle()[4].content.includes('<ST_SUPPLEMENT>'))
+assert.match(cycle()[4].content,/第 1\/3 輪/)
 await finish(cycle()[4],'收到')
-assert.equal(cycle().length,8)
+assert.equal(cycle().length,9)
 for(const p of cycle().slice(5)){
- assert.notEqual(p.roleId,'Gemini')
- assert.ok(p.content.includes('<ST_SUPPLEMENT>'))
+ assert.match(p.content,/第 2\/3 輪/)
  await finish(p,'<ST_QUIET>')
 }
-assert.equal(cycle().length,8)
+assert.equal(cycle().length,9)
 await invoke('OT_SET_ORDER',{chatId:'chat-1',supplement:false})
 for(const text of ['[[SEND:ALL]]','[[DEFER]]','[[QUIET]]','[[ST:SEND:ALL]]','<ST_SEND:ALL> 後續文字','> <ST_SEND:ALL>','範例 <ST_SEND:ALL>','~~~\n<ST_SEND:ALL>','<ST_SEND:外群成員>']){
  const before=turns().length
@@ -452,7 +446,7 @@ const stopAt=turns().length
 await invoke('OT_SET_ORDER',{chatId:'chat-1',cancelId:halt.message.id})
 await finish(turns().at(-1),'停止後不再派送\n<ST_SEND:ALL>')
 assert.equal(turns().length,stopAt)
-console.log('PASS same-batch mentions, supplement deduplication, literal text and cancellation')
+console.log('PASS same-batch mentions, in-round deduplication, literal text and cancellation')
 
 {
  const opts=options=>invoke('OT_SET_ORDER',{chatId:'chat-1',...options})
@@ -466,23 +460,149 @@ console.log('PASS same-batch mentions, supplement deduplication, literal text an
    }finally{Math.random=random}
    return ()=>turns().slice(mark)
  }
+
+ await opts({random:true,poll:true,supplement:true,limit:3})
+ const timing=await begin('@all 排序投票')
+ assert.equal(timing().length,4)
+ for(const [i,tag] of ['<ST_DEFER:2>','<ST_WAIT>','<ST_FIRST:1>','<ST_MEMO:ADD:forbidden-poll>'].entries()){
+   assert.match(timing()[i].content,/暫定順序/)
+   for(const vote of ['FIRST:2','FIRST:1','WAIT','DEFER:1','DEFER:2'])assert.ok(timing()[i].content.includes('<ST_'+vote+'>'))
+   assert.equal(timing().length,4)
+   await finish(timing()[i],tag)
+ }
+ assert.equal(timing()[4].roleId,'Gemini')
+ assert.match(timing()[4].content,/Gemini → Claude → Grok → ChatGPT/)
+ assert.equal((await finish(timing()[2],'<ST_MEMO:CLEAR>')).ignored,true)
+ for(let i=4;i<8;i++)await finish(timing()[i],i===4?'討論第一輪':'<ST_QUIET>')
+ assert.equal(timing().length,12)
+ for(const m of timing().slice(8,12)){
+   assert.match(m.content,/第 2\/3 輪/)
+   await finish(m,'<ST_WAIT>')
+ }
+ let completed
+ for(let i=12;i<16;i++)completed=await finish(timing()[i],'<ST_QUIET>')
+ assert.equal(timing().length,16)
+ assert.equal(completed.store.messagesById[timing()[0].messageId].roundEnd,'quiet')
+ assert.doesNotMatch(JSON.stringify(completed.store.messagesById),/forbidden-poll|<ST_(?:FIRST|DEFER|WAIT)(?::[12])?>/)
+ console.log('PASS per-round private voting, order announcement, late vote isolation and unanimous silence')
+ await opts({poll:false,supplement:false})
+ for(const [tag,decision,order] of [
+   ['FIRST','ACCEPT','ChatGPT Gemini Gemini ChatGPT Claude Grok'],
+   ['FIRST','DECLINE','ChatGPT Gemini ChatGPT Claude Gemini Grok'],
+   ['SEND','DECLINE','ChatGPT Gemini ChatGPT Claude Gemini Grok'],
+   ['SEND','ACCEPT','ChatGPT Gemini Gemini Claude Grok']
+ ]){
+    const f=await begin()
+    await finish(f()[0],'<ST_'+tag+':Gemini>')
+    await finish(f()[1],'<ST_'+decision+'>')
+    for(let i=2;i<order.split(' ').length;i++)await finish(f()[i],'<ST_QUIET>')
+    assert.equal(f().map(m=>m.roleId).join(' '),order)
+ }
+ const back=await begin()
+ await finish(back()[0],'首位已發言')
+ await finish(back()[1],'<ST_SEND:ChatGPT>')
+ await finish(back()[2],'<ST_ACCEPT>')
+ await finish(back()[3],'接受讓渡後發言')
+ for(let i=4;i<6;i++)await finish(back()[i],'<ST_QUIET>')
+ assert.equal(back().map(m=>m.roleId).join(' '),'ChatGPT Claude ChatGPT ChatGPT Gemini Grok')
+ console.log('PASS consent, decline, retained turn and transfer to an earlier speaker')
+ const oldTurn=await begin('@all 舊輪待取消')
+ const newTurn=await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',raw:'@Claude 插話',interrupt:true})
+ assert.ok(newTurn.ok,newTurn.error)
+ assert.equal(oldTurn().length,2)
+ assert.equal(oldTurn()[1].roleId,'Claude')
+ const late=await finish(oldTurn()[0],'舊輪內容\n<ST_MEMO:ADD:forbidden-late>\n<ST_SEND:Grok>')
+ assert.ok(late.ignored)
+ assert.doesNotMatch(JSON.stringify(late.store.messagesById),/forbidden-late|舊輪內容/)
+ await finish(oldTurn()[1],'<ST_QUIET>')
+ assert.equal(oldTurn().length,2)
+ const resume=await begin('@ChatGPT 重回話題')
+ assert.match(resume()[0].content,/上次回覆未送達/)
+ await finish(resume()[0],'<ST_QUIET>')
+ const fresh=await begin('@ChatGPT 再次回覆')
+ assert.doesNotMatch(fresh()[0].content,/上次回覆未送達|forbidden-late/)
+ await finish(fresh()[0],'<ST_QUIET>')
+ console.log('PASS user interruption cancels old schedule, rejects stale controls and notifies once')
+ await opts({supplement:true,limit:2})
+ const fault=await begin('@Claude @Gemini 空白測試')
+ await finish(fault()[0],' \u200b')
+ await finish(fault()[1],'<ST_QUIET>')
+ assert.equal(fault()[2].messageId,fault()[0].messageId)
+ await finish(fault()[2],'仍在討論')
+ const cap=await finish(fault()[3],'<ST_QUIET>')
+ assert.equal(cap.store.messagesById[fault()[0].messageId].roundEnd,'limit')
+ assert.equal(fault().length,4)
+ console.log('PASS blank response cannot trigger unanimous silence, hard round limit holds')
+ await opts({supplement:false,limit:3})
+
+ {
+   const problem=async (msg,reason)=>h.invoke({type:'TEAM_ROLE_ERROR',chatId:'chat-1',roleId:'Claude',messageId:msg.messageId,replyAttemptId:msg.replyAttemptId,reason},{tab:{id:102},frameId:2,url:urls[1]})
+   const fill=await begin('@Claude 遺失輸入')
+   const reason='Claude：網頁沒有完整保留輸入文字，未傳送。請點 ↗ 檢查草稿。'
+   const failed=await problem(fill()[0],reason)
+   assert.ok(failed.ok,failed.error)
+   const room=failed.store.chatsById['chat-1']
+   assert.equal(room.stLocalNotices.length,1)
+   assert.equal(room.stLocalNotices[0].anchor,fill()[0].messageId)
+   assert.equal(failed.store.messagesById[fill()[0].messageId].deliveryStatus.Claude,'error')
+   assert.ok((await problem(fill()[0],reason)).ignored)
+   const altered=await begin('@Claude 草稿保護')
+   assert.match(altered()[0].content,/上次輸入未上傳/)
+   const changed=await problem(altered()[0],'Claude：輸入內容已變更，未傳送。')
+   assert.equal(changed.store.chatsById['chat-1'].stLocalNotices.length,1)
+   assert.doesNotMatch(JSON.stringify(changed.store.messagesById),/沒有完整保留|輸入內容已變更|上次輸入未上傳/)
+   const other=await begin('@Gemini 其他成員')
+   assert.doesNotMatch(other()[0].content,/沒有完整保留|輸入內容已變更|上次輸入未上傳/)
+   await finish(other()[0],'<ST_QUIET>')
+   const mine=await begin('@Claude 私下回報')
+   assert.match(mine()[0].content,/上次輸入未上傳/)
+   await finish(mine()[0],'<ST_QUIET>')
+   const next=await begin('@Claude 一次通知')
+   assert.doesNotMatch(next()[0].content,/上次輸入未上傳/)
+   await finish(next()[0],'<ST_QUIET>')
+   console.log('PASS local fill notice once, changed input silent, private delivery hint to owner only')
+ }
+ const timed=await begin('@all 讓先逾時')
+ await finish(timed()[0],'<ST_FIRST:Gemini>')
+ const held=timed()[1]
+ const expired=await h.invoke({type:'TEAM_ROLE_ERROR',chatId:'chat-1',roleId:held.roleId,messageId:held.messageId,replyAttemptId:held.replyAttemptId,reason:'timeout'},{tab:{id:103},frameId:3,url:urls[2]})
+ assert.ok(expired.ok,expired.error)
+ assert.equal(timed()[2].roleId,'ChatGPT')
+ assert.ok((await finish(held,'<ST_ACCEPT>')).ignored)
+ for(let i=2;i<6;i++)await finish(timed()[i],'<ST_QUIET>')
+ assert.equal(timed().map(m=>m.roleId).join(' '),'ChatGPT Gemini ChatGPT Claude Gemini Grok')
+ console.log('PASS consent timeout returns the turn, late acceptance cannot reorder')
+ await opts({poll:true,supplement:false})
+ const voting=await begin('@all 插話前')
+ const restarted=await invoke('GROUP_MESSAGE_SEND',{chatId:'chat-1',interrupt:true,raw:'@Claude 插話後'})
+ assert.ok(restarted.ok,restarted.error)
+ assert.match(voting()[4].content,/上次回覆未送達/)
+ for(const stale of voting().slice(0,4))assert.ok((await finish(stale,'<ST_MEMO:CLEAR>')).ignored)
+ await finish(voting()[4],'<ST_WAIT>')
+ assert.equal(voting()[5].roleId,'Claude')
+ await finish(voting()[5],'<ST_QUIET>')
+ assert.equal(voting().length,6)
+ console.log('PASS interruption during the poll invalidates all simultaneous votes')
+ await opts({poll:false})
  const flow=await begin()
  await finish(flow()[0],'<ST_SEND:Gemini>')
  assert.equal(flow()[1].roleId,'Gemini')
- assert.match(flow()[1].content,/ChatGPT（讓渡）/)
- assert.doesNotMatch(flow()[1].content,/ChatGPT 已閉言/)
- await finish(flow()[1],'<ST_DEFER>')
- assert.equal(flow()[2].roleId,'Claude')
- await finish(flow()[2],'<ST_QUIET>')
- assert.match(flow()[3].content,/Claude 已閉言/)
- assert.doesNotMatch(flow()[3].content,/Gemini 已閉言/)
- await finish(flow()[3],'最後一位的意見\n<ST:SEND:Gemini>')
- assert.deepEqual(flow().map(p=>p.roleId),['ChatGPT','Gemini','Claude','Grok','Gemini'])
- assert.match(flow()[4].content,/延後的發言/)
- assert.match(flow()[4].content,/最後一位的意見/)
- const end=await finish(flow()[4],'<ST:DEFER>')
+ assert.match(flow()[1].content,/ChatGPT想要讓渡/)
+ await finish(flow()[1],'<ST_ACCEPT>')
+ assert.match(flow()[2].content,/ChatGPT（讓渡）/)
+ assert.doesNotMatch(flow()[2].content,/ChatGPT 已閉言/)
+ await finish(flow()[2],'<ST_DEFER>')
+ assert.equal(flow()[3].roleId,'Claude')
+ await finish(flow()[3],'<ST_QUIET>')
+ assert.match(flow()[4].content,/Claude 已閉言/)
+ assert.doesNotMatch(flow()[4].content,/Gemini 已閉言/)
+ await finish(flow()[4],'最後一位的意見\n<ST:SEND:Gemini>')
+ assert.deepEqual(flow().map(p=>p.roleId),['ChatGPT','Gemini','Gemini','Claude','Grok','Gemini'])
+ assert.match(flow()[5].content,/延後的發言/)
+ assert.match(flow()[5].content,/最後一位的意見/)
+ const end=await finish(flow()[5],'<ST:DEFER>')
  assert.ok(!end.store.chatsById['chat-1'].otWave)
- assert.equal(flow().length,5)
+ assert.equal(flow().length,6)
  assert.doesNotMatch(JSON.stringify(end.store.messagesById),/已閉言|<ST_DEFER>|<ST_SEND:Gemini>/)
  console.log('PASS yielding, deferral, capped re-deferral and invisible silence')
  const tied=await begin('@all 同批延後',[0,0,0,0])

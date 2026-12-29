@@ -1,4 +1,5 @@
 const otRoute = createMessageRouter([
+    {type:"ST_REPORT_FILES",handler:stManageReports},
     {type:"ST_DIAGNOSTICS",handler:readTeamEvents},
     {
         type: "OT_COLLECT",
@@ -65,6 +66,7 @@ const otRoute = createMessageRouter([
         sendRoleMessage: sendRoleMessage
     })
 ]), wC = createControlActionExecutor({
+    markTaskRead:stMarkTaskRead,
     loadTaskView,
     loadStore: loadStore,
     routeRuntimeMessage (e) {

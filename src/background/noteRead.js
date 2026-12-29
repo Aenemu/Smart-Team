@@ -50,10 +50,14 @@ async function deliverPrivatePrompt(deps,plan,reply) {
     const store=await loadRecentStore()
     logTeamEvent(store.rolesById[roleId],plan.message.noteReceipt?"receipt":"lookup")
     return {ok:true,lookup:true,message:reply,store}
-  } catch {
+  } catch (err) {
     const {store,result}=await mutateStore(db=>{
       const role=db.rolesById[roleId],chat=db.chatsById[chatId],msg=db.messagesById[messageId]
       if(!role||!chat||!msg||Qr(db,chat,role,messageId,replyAttemptId)) return false
+      if(composerFailure(err?.message)){
+        finishComposerFailure(deps,db,chat,role,messageId,err.message,deps.now())
+        return 'composer'
+      }
       msg.deliveryStatus[roleId]='error'
       refreshDeliveryStatus(msg)
       role.status=plan.message.noteReceipt?'ready':'error'
@@ -67,7 +71,7 @@ async function deliverPrivatePrompt(deps,plan,reply) {
       logTeamEvent(store.rolesById[roleId],"error")
       await deps.promptDeliveryLimiter?.complete(chatId,messageId,roleId)
       await deps.broadcastStoreUpdated(store)
-      await deps.sendError(plan.message.noteReceipt?'備忘錄操作已處理，但回執未送達。':'備忘錄查閱未送達，請確認原始對話視窗。')
+      if(result!=='composer')await deps.sendError(plan.message.noteReceipt?'備忘錄操作已處理，但回執未送達。':'備忘錄查閱未送達，請確認原始對話視窗。')
     }
     return {ok:true,lookup:true,message:reply,store}
   }

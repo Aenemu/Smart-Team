@@ -51,6 +51,14 @@ async function handleStoreGet(e, t) {
 }
 async function vC(e) {
     const { store: t } = await mutateStore((r)=>{
+        if(typeof e.personalName==="string"){
+            const name=e.personalName.trim();
+            if(name){
+                assertValidRoleName(name);
+                if (/[<>＠]/.test(name) || /^(所有人|編排|编排|orchestration)$/i.test(name)) throw Error("請換一個個人名字");
+                r.settings.personalName=name;
+            }else delete r.settings.personalName;
+        }
         const n = Uc(e.defaultChatSite);
         (n === "chatgpt" || n === "gemini" || n === "claude" || n === "deepseek" || n === "grok") && (r.settings.defaultChatSite = n), typeof e.agentControlEnabled == "boolean" && (r.settings.agentControlEnabled = e.agentControlEnabled), typeof e.agentControlPort == "number" && Number.isInteger(e.agentControlPort) && e.agentControlPort >= 1024 && e.agentControlPort <= 65535 && (r.settings.agentControlPort = e.agentControlPort);
         const o = Uc(e.language);

@@ -1,9 +1,9 @@
 function createChatListView(deps) {
     function t() {
         var C, p;
-        const E = deps.getStore(), x = E.chatOrder.map((b)=>E.chatsById[b]).filter((b)=>!!b);
-        if (deps.storeSummaryEl.textContent = o(`${x.length} 個群聊`), deps.chatListEl.replaceChildren(), x.length === 0) {
-            deps.chatListEl.append(deps.emptyCard(o("還沒有群聊"), o("建立群聊後即可加入智能體。")));
+        const E = deps.getStore(), x = stRooms(E);
+        if (deps.storeSummaryEl.textContent = o(`${x.length} 個群聊`), deps.chatListEl.replaceChildren(), !stUI.contacts && x.length === 0) {
+            deps.chatListEl.append(deps.emptyCard(stUI.query ? stLabel("沒有符合的對話","No matches") : o("還沒有群聊"), stUI.query ? "" : o("建立群聊後即可加入智能體。")));
             return;
         }
         for (const b of x){
@@ -12,24 +12,25 @@ function createChatListView(deps) {
                 G.key !== "Enter" && G.key !== " " || (G.preventDefault(), n(b.id));
             });
             const S = document.createElement("div");
-            S.className = `chat-avatar ${deps.roleToneClass(b.name)}`, S.textContent = deps.roleAvatarLabel(b.name);
+            S.className = `chat-avatar ${deps.roleToneClass(b.name)}`, S.textContent = deps.roleAvatarLabel(b.name); stFace(S,b.id);
             const k = document.createElement("div");
             k.className = "chat-item-body";
             const f = document.createElement("div");
             f.className = "chat-row chat-item-title";
             const h = document.createElement("button");
-            h.type = "button", h.className = "chat-name", h.textContent = b.name;
+            h.type = "button", h.className = "chat-name", h.textContent = (stPinned(b)?"↑  ":"")+b.name;
             const w = document.createElement("button");
             w.type = "button", w.className = "icon-btn chat-menu-btn", w.setAttribute("aria-label", u() === "en" ? `Open chat menu for ${b.name}` : `打開 ${b.name} 的群聊菜單`), w.textContent = "⋯", w.addEventListener("click", (G)=>{
                 G.stopPropagation(), deps.state.chatMenuChatId = deps.state.chatMenuChatId === b.id ? void 0 : b.id, t();
             }), f.append(h);
             const T = document.createElement("div");
-            T.className = "summary-line", T.textContent = deps.getChatRecentSummary(b), k.append(f, T);
+            T.className = "summary-line", T.textContent = stUI.hits.get(b.id) || (b.directKey && !b.messageIds.length ? stLabel("一對一聊天","Direct message") : deps.getChatRecentSummary(b)), k.append(f, T);
             const R = document.createElement("div");
             R.className = "chat-item-side";
             const N = document.createElement("span");
             N.className = "chat-time", N.textContent = formatChatListTime(b.updatedAt), R.append(N, w), d.append(S, k, R), deps.state.chatMenuChatId === b.id && d.append(r(b)), deps.chatListEl.append(d);
         }
+        if(stUI.contacts) stContacts(E,deps);
     }
     function n(E) {
         if (E === deps.state.selectedChatId) {
@@ -84,7 +85,7 @@ function createChatListView(deps) {
         }), x.append(otSettingsButton(E, ()=>{
             deps.state.chatMenuChatId = void 0;
             t();
-        }), C, p, b, d, y, S), x;
+        }), C, p, b, d, y, S), stMenu(x,E,t), x;
     }
     function u() {
         return normalizeLanguage(deps.getStore().settings.language);

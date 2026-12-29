@@ -41,6 +41,9 @@ const fallbackLanguage = "en", englishLabels = {
     編排: "Orchestration",
     空: "Empty",
     恢復會話: "Restore session",
+    編排任務: "Plan tasks",
+    重新連線: "Reconnect",
+    重新連接目前對話中的智能體網頁: "Reconnect agent pages in this chat",
     "輸入訊息，@成員可指定回覆；不 @ 僅記錄到群聊。": "Type a message. Mention @members to request replies; without @ it is saved to the chat.",
     選擇群聊後可傳送: "Select a chat to send",
     傳送: "Send",
@@ -129,7 +132,8 @@ const fallbackLanguage = "en", englishLabels = {
     全員: "All people",
     "本機智能體控制：開啟": "Local agent control: On",
     "本機智能體控制：關閉": "Local agent control: Off",
-    尚未讀取訊息: "No messages read yet",
+    "正在計算未讀消息…": "Counting unread messages…",
+    "未讀消息暫時無法計算": "Unread count unavailable",
     等待連線: "Waiting to connect",
     網頁已連線: "Web connected",
     "連線 API": "API connected",
@@ -236,8 +240,8 @@ function translateUiPattern(source) {
     if (m) return `${m[1]} people`;
     const y = source.match(/^(\d+) 個角色$/);
     if (y) return `${y[1]} roles`;
-    const u = source.match(/^已讀 (\d+) 條$/);
-    if (u) return `Read ${u[1]} messages`;
+    const u = source.match(/^未讀 (\d+) 條新消息$/);
+    if (u) return u[1] === "1" ? "1 unread message" : u[1] + " unread messages";
     const g = source.match(/^預設模型：(.+)$/);
     if (g) return `Default model: ${translateUi(g[1], "en")}`;
     const P = source.match(/^適用：(.+)$/);

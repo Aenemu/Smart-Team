@@ -42,7 +42,8 @@ function createMessagesView(e) {
         if (status) plan.rows.push(status);
         if (!messages.length) {
             const notice = getChatStartupNotice(chat, roles);
-            if (!roles.length) plan.rows.push(St("尚未加入智能體", "每個群聊可各加入一位 ChatGPT、Claude、Gemini 和 Grok。"));
+            if (!roles.length) plan.rows.push(St("尚未加入智能體", "每個群聊可各加入一位 ChatGPT、Claude、Gemini、Grok 和 DeepSeek。"));
+            else if (chat?.directKey) plan.rows.push(e.emptyCard(chat.name, stLabel("想聊什麼，就從這裡開始吧。","Start a conversation here.")));
             else if (notice) plan.rows.push(e.emptyCard(notice.title, notice.body));
             else plan.rows.push(e.emptyCard("等待第一條訊息", "直接傳送給全體，或用 @ 指定智能體。"));
         }
@@ -58,6 +59,15 @@ function createMessagesView(e) {
             const message = item.message;
             if (message.type === "assistant" && message.status === "pending" && message.roleId) pending.add(message.roleId);
             plan.rows.push(renderMessageRow(message, item.showName, item.showAvatar));
+            for(const hint of chat.stLocalNotices || []){
+                if(hint.anchor!==message.id)continue;
+                const notice=document.createElement('div');
+                notice.className='st-local-notice';
+                notice.setAttribute('role','note');
+                const label=hint.round?'第 '+hint.round+' 輪 · ':'';
+                notice.textContent=label+hint.name+' 的輸入未完整保留，這次未送出';
+                plan.rows.push(notice);
+            }
         }
         dividerNodes = nextDividers;
         for (const role of getVisibleThinkingRoles(roles)) if (!pending.has(role.id)) plan.rows.push(et(role));
@@ -89,8 +99,9 @@ function createMessagesView(e) {
         const z = document.createElement("div");
         z.className = "message-inner";
         const q = document.createElement("div");
-        q.className = `message-avatar ${kt(m)}`, q.textContent = ct(m), q.hidden = !c, Fe(q, $e(m));
+        q.className = `message-avatar ${kt(m)}`, q.textContent = ct(m), q.hidden = !c, stFace(q,m.type==="user"?(m.senderRoleId||"self"):m.roleId); Fe(q,$e(m.senderRoleId?{...m,roleId:m.senderRoleId}:m),true);
         const j = document.createElement("div");
+        if (m.type==="user" && m.senderName && I) j.append(stNode("div","message-name",m.senderName));
         if (j.className = "message-stack", m.type === "assistant" && I) {
             const ue = document.createElement("div");
             ue.className = "message-name";
@@ -98,9 +109,9 @@ function createMessagesView(e) {
             fe.className = "message-name-text", fe.textContent = e.messageTitle(m), ue.append(fe);
             const me = $e(m);
             if (me) {
-                ue.append(de(me));
+                const badge=de(me); if (badge.textContent.trim()!==fe.textContent.trim()) ue.append(badge);
             }
-            Fe(ue, me), j.append(ue);
+            Fe(ue, me), j.append(ue); if(m.createdAt)ue.append(stNode("time","st-time",formatChatListTime(m.createdAt)));
         }
         const V = document.createElement("div");
         V.className = "message-bubble";
@@ -112,6 +123,27 @@ function createMessagesView(e) {
             ue && _t(re, ue);
         }
         m.type === "assistant" && m.status === "pending" && !m.content.trim() ? re.textContent = "正在回覆中 " : m.type === "assistant" && m.status === "error" && isStructuredFailureReason(m.content) ? b(re, el(m.content)) : T(m) ? p(re, m.content) : b(re, m.content), w(re, m), (m.status === "pending" || !!m.content.trim()) && V.append(re);
+        if(m.stFile?.cleared){
+            re.replaceChildren();
+            if(!re.parentNode)V.append(re);
+            const summary=m.content.replace(/^【(?:MD|TXT)】\s*/,"");
+            re.append(stNode("span","tiny st-deleted-report",stLabel("文件已刪除","File deleted")));
+            if(summary)re.append(document.createElement("br"),document.createTextNode(summary));
+        }else if(m.stFile){
+            re.replaceChildren();
+            V.classList.add("st-report-bubble");
+            if(!re.parentNode)V.append(re);
+            const link=document.createElement("button");
+            link.type="button";link.className="st-txt-file";const fileName=stFileName(m);
+            const dot=fileName.lastIndexOf(".");
+            link.append(stNode("span","st-file-stem",fileName.slice(0,dot)),stNode("span","st-file-ext",fileName.slice(dot)));
+            link.title=stLabel("下載本機檔案","Download local file")+" · "+fileName;
+            link.setAttribute("aria-label",link.title);
+            link.onclick=()=>stDownloadReport(m).catch(err=>e.showError(err.message));
+            re.append(link);
+            const summary=m.content.replace(/^【(?:MD|TXT)】\s*/,"");
+            if(summary)re.append(document.createElement("br"),document.createTextNode(summary));
+        }
         const we = d(m);
         we && V.append(we);
         const Xe = Ee(m);
@@ -130,7 +162,7 @@ function createMessagesView(e) {
         return c ? (c.className = "message-body thinking-dots", c.replaceChildren(), I.content.trim() ? T(I) ? p(c, I.content) : b(c, I.content) : c.textContent = "正在回覆中 ", w(c, I), !0) : !1;
     }
     function p(m, I) {
-        m.classList.add("markdown-body"), m.innerHTML = Jc.render(R(I));
+        m.classList.add("markdown-body"), m.replaceChildren(renderMarkdownNodes(R(I)));
         for (const c of m.querySelectorAll("a[href]"))c.target = "_blank", c.rel = "noreferrer";
     }
     function b(m, I) {
@@ -214,8 +246,8 @@ function createMessagesView(e) {
     }
     function R(m) {
         if (!N(m)) return m;
-        const I = document.createElement("template");
-        return I.innerHTML = m, extractMarkdownFromDom(I.content) || m;
+        const parsed = new DOMParser().parseFromString("<template>" + m + "</template>", "text/html");
+        return extractMarkdownFromDom(parsed.querySelector("template").content) || m;
     }
     function N(m) {
         return /<(table|thead|tbody|tr|th|td|pre|code|math|mi|mn|mo|msup|msub|mfrac|semantics|annotation|annotation-xml)\b/i.test(m);
@@ -343,6 +375,7 @@ function createMessagesView(e) {
             avatarColor: role?.avatarColor,
             senderRoleId: m.senderRoleId,
             senderName: m.senderName,
+            stFileId:m.stFile?.id, stCleared:m.stFile?.cleared,
             contentFormat: m.contentFormat,
             attachments: m.attachments,
             createdAt: m.createdAt,
@@ -410,13 +443,13 @@ function createMessagesView(e) {
         const M = document.createElement("div");
         M.className = "message-inner";
         const P = document.createElement("div");
-        P.className = `message-avatar ${e.roleToneClass(m.name)}`, P.textContent = e.roleAvatarLabel(m.name), P.hidden = !c, Fe(P, m);
+        P.className = `message-avatar ${e.roleToneClass(m.name)}`, P.textContent = e.roleAvatarLabel(m.name), P.hidden = !c, stFace(P,m.id); Fe(P,m);
         const z = document.createElement("div");
         if (z.className = "message-stack", I) {
             const W = document.createElement("div");
             W.className = "message-name";
             const re = document.createElement("span");
-            re.className = "message-name-text", re.textContent = m.name, W.append(re, de(m));
+            re.className = "message-name-text", re.textContent = m.name, W.append(re); const badge=de(m); if(badge.textContent.trim()!==m.name.trim()) W.append(badge);
             Fe(W, m), z.append(W);
         }
         const q = document.createElement("div");
@@ -437,7 +470,7 @@ function createMessagesView(e) {
         return _.type = "button", _.className = "btn btn-primary", _.textContent = "加入智能體", _.addEventListener("click", e.openAddPersonDialog), v == null || v.append(_), c;
     }
     function ct(m) {
-        return m.type === "user" ? "你" : e.roleAvatarLabel(m.roleName);
+        return m.type === "user" ? (m.senderName ? e.roleAvatarLabel(m.senderName) : "你") : e.roleAvatarLabel(m.roleName);
     }
     function kt(m) {
         return m.type === "user" ? "role-tone-5" : e.roleToneClass(m.roleName);
@@ -450,7 +483,20 @@ function createMessagesView(e) {
         const I = e.getStore().rolesById[m.roleId];
         return (I == null ? void 0 : I.chatId) === m.chatId ? I : void 0;
     }
-    function Fe(m, I) {
+    function Fe(m, I, avatar=false) {
+        if(e.getCurrentChat()?.directKey)return;
+        if(avatar && I && !I.chatGptGptsUrl && !I.grokProjectUrl){
+            m.classList.add("mention-shortcut");
+            m.title=stLabel("私聊 · ","Chat with ")+I.name;
+            m.tabIndex=0;
+            m.setAttribute("role","button");
+            m.setAttribute("aria-label",m.title);
+            const open=event=>{event.preventDefault();event.stopPropagation();stOpen(Yn(I,e.getStore()))};
+            m.addEventListener("click",open);
+            m.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" ")open(event)});
+            m.addEventListener("contextmenu",event=>{event.preventDefault();event.stopPropagation();e.insertMention(I)});
+            return;
+        }
         I && (m.classList.add("mention-shortcut"), m.title = `@${roleMentionLabel(I, Ge())}`, m.addEventListener("click", (c)=>{
             c.stopPropagation(), e.insertMention(I);
         }), m.addEventListener("contextmenu", (c)=>{
@@ -614,3 +660,50 @@ function wrapTextRange(e, t, n, r) {
     }
 }
 
+
+function renderMarkdownNodes(source) {
+    const root = document.createDocumentFragment();
+    const allowed = new Set('p h1 h2 h3 h4 h5 h6 blockquote ul ol li strong em s a table thead tbody tr th td'.split(' '));
+    const stack = [root];
+    function visit(tokens) {
+        for (const token of tokens) {
+            const parent = stack.at(-1);
+            if (token.type === 'inline') { visit(token.children || []); continue; }
+            if (token.type === 'image') { parent.append(token.content || ''); continue; }
+            if (token.type === 'softbreak' || token.type === 'hardbreak' || token.type === 'hr') {
+                parent.append(document.createElement(token.type === 'hr' ? 'hr' : 'br'));
+                continue;
+            }
+            if (['code_inline','code_block','fence'].includes(token.type)) {
+                const code = document.createElement('code');
+                code.textContent = token.content;
+                if (token.type === 'code_inline') parent.append(code);
+                else {
+                    const pre = document.createElement('pre');
+                    const lang = token.info?.trim().split(/\s+/)[0];
+                    if (lang && /^[\w+-]+$/.test(lang)) code.className = 'language-' + lang;
+                    pre.append(code);
+                    parent.append(pre);
+                }
+                continue;
+            }
+            if (!allowed.has(token.tag)) { parent.append(token.content || ''); continue; }
+            if (token.nesting === -1) { if (stack.length > 1) stack.pop(); continue; }
+            const node = document.createElement(token.tag);
+            if (token.tag === 'a') {
+                const href = token.attrGet('href') || '';
+                if (/^(https?:\/\/|mailto:)/i.test(href)) {
+                    node.href = href;
+                    node.rel = 'noopener noreferrer';
+                    node.target = '_blank';
+                }
+            }
+            if (token.tag === 'ol' && token.attrGet('start')) node.start = Number(token.attrGet('start'));
+            if (token.hidden) node.style.display = 'contents';
+            parent.append(node);
+            if (token.nesting === 1) stack.push(node);
+        }
+    }
+    visit(Jc.parse(source, {}));
+    return root;
+}
