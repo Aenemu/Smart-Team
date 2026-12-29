@@ -2,17 +2,15 @@
 
 **讓人和不同平台的智能體在同一個對話裡討論、接力和分工。** Smart Team 支援 ChatGPT、Claude、Gemini、Grok 和 DeepSeek。你可以私聊一位智能體，也可以把幾位加入群聊，讓後發言的成員接續前面的想法。
 
-採用 [OpenTeam UI](https://github.com/afumu/openteam)，基於 [OpenTeam 1.0.3](https://github.com/afumu/openteam/releases/tag/v1.0.3) 開發的非官方繁體中文衍生版。
-
 ## 下載與安裝
 
-[最新發布版本](https://github.com/Aenemu/Smart-Team/releases/latest) · 瀏覽器擴充套件 **1.5.18** · Windows 工具 **1.5.14**
+[最新發布版本](https://github.com/Aenemu/Smart-Team/releases/latest) · 瀏覽器擴充套件 **1.5.18** · Windows 工具 **1.5**
 
 | 檔案 | 使用方式 |
 | --- | --- |
 | Smart-Team-Firefox-1.5.18.zip | 解壓後到 `about:debugging#/runtime/this-firefox` 暫時載入 manifest.json。此版未簽署，重啟後需重新載入。 |
 | Smart-Team-Chrome-1.5.18.zip | 解壓後到 `chrome://extensions` 開啟開發人員模式，選「載入未封裝項目」並指定解壓後的資料夾。 |
-| Smart-Team-1.5.14.exe | 選用的 Windows x64 工具，以 Rust 開發，執行時無須 Node.js。用於本機 CLI、任務等待及管理文件副本。 |
+| Smart-Team-1.5.exe | 選用的 Windows x64 工具，以 Rust 開發，執行時無須 Node.js。用於本機 CLI、任務等待及管理文件副本。 |
 
 更新前請先在「設定 → 備份與還原」下載加密備份，並另存重要任務文件。請保留原瀏覽器設定檔和擴充套件識別碼，避免先移除舊版。
 
@@ -69,7 +67,7 @@ node verify.mjs
 
 TypeScript 部分從 OpenTeam 1.0.3 移植並保留 Smart Team 的客製行為。其餘 JavaScript 包含 Smart Team 新功能和從舊發行版整理出的程式。部分區域變數仍沿用簡短名稱。這份專案沒有完整還原所有原始 TypeScript 型別、註解或上游的 Vite 工具鏈。
 
-vendor 內保留上游發行版所用的第三方程式庫，分別用於 AI SDK、Markdown 和 X6 圖形編輯。專案不再讀取舊版 OpenTeam 的應用程式封裝或套用壓縮碼補丁。Windows 輔助程式獨立放在 windows 目錄，沒有納入瀏覽器建置流程。
+vendor 內保留上游發行版所用的第三方程式庫，分別用於 AI SDK、Markdown 和 X6 圖形編輯。Windows 輔助程式獨立放在 windows 目錄，沒有納入瀏覽器建置流程。
 
 
 ## 授權
