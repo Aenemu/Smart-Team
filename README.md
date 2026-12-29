@@ -10,7 +10,7 @@
 | --- | --- |
 | Smart-Team-Firefox-1.5.18.zip | 解壓後到 `about:debugging#/runtime/this-firefox` 暫時載入 manifest.json。此版未簽署，重啟後需重新載入。 |
 | Smart-Team-Chrome-1.5.18.zip | 解壓後到 `chrome://extensions` 開啟開發人員模式，選「載入未封裝項目」並指定解壓後的資料夾。 |
-| Smart-Team-1.5.exe | 選用的 Windows x64 工具，以 Rust 開發，執行時無須 Node.js。用於本機 CLI、任務等待及管理文件副本。 |
+| Smart-Team-1.5.exe | 選用的 Windows x64 工具，以 Rust 開發。用於本機 CLI、任務等待及管理文件副本。 |
 
 更新前請先在「設定 → 備份與還原」下載加密備份，並另存重要任務文件。請保留原瀏覽器設定檔和擴充套件識別碼，避免先移除舊版。
 
