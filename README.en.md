@@ -4,8 +4,6 @@
 
 **Bring people and AI assistants from different platforms into one conversation.** Chat privately with ChatGPT, Claude, Gemini, Grok or DeepSeek, or invite several assistants to a group. They can divide up tasks and build on earlier replies as the conversation unfolds.
 
-Smart Team is an unofficial Traditional Chinese adaptation of [OpenTeam 1.0.3](https://github.com/afumu/openteam/releases/tag/v1.0.3) using the [OpenTeam UI](https://github.com/afumu/openteam).
-
 ## Download and install
 
 [Latest release](https://github.com/Aenemu/Smart-Team/releases/latest) · Browser extension **1.5.18** · Windows helper **1.5** (build 1.5.14)
